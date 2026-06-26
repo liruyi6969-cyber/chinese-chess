@@ -194,6 +194,8 @@ loadUsers();
 // ==================== 房间管理 ====================
 // Map<roomId, { host, guest, hostName, guestName, createdAt }>
 const rooms = new Map();
+const wsState = new Map();   // WebSocket -> { room, role, user }
+const matchQueue = [];     // FIFO matchmaking queue
 
 function generateRoom() {
   for (let i = 0; i < 100; i++) {
@@ -201,6 +203,89 @@ function generateRoom() {
     if (!rooms.has(code)) return code;
   }
   return null;
+}
+
+function tryMatch() {
+  if (matchQueue.length < 2) return;
+
+  const hostEntry = matchQueue.shift();
+  const guestEntry = matchQueue.shift();
+
+  // Verify both connections still alive
+  if (hostEntry.ws.readyState !== 1 || guestEntry.ws.readyState !== 1) {
+    if (hostEntry.ws.readyState === 1) {
+      matchQueue.unshift(hostEntry);
+      send(hostEntry.ws, { type: 'match_queued', position: 1 });
+    }
+    if (guestEntry.ws.readyState === 1) {
+      matchQueue.unshift(guestEntry);
+      send(guestEntry.ws, { type: 'match_queued', position: 1 });
+    }
+    return;
+  }
+
+  // Auto-create room
+  const room = generateRoom();
+  if (!room) {
+    matchQueue.unshift(guestEntry);
+    matchQueue.unshift(hostEntry);
+    send(hostEntry.ws, { type: 'error', message: '服务器繁忙，请稍后再试' });
+    send(guestEntry.ws, { type: 'error', message: '服务器繁忙，请稍后再试' });
+    return;
+  }
+
+  rooms.set(room, {
+    host: hostEntry.ws,
+    guest: guestEntry.ws,
+    hostName: hostEntry.username,
+    hostNickname: hostEntry.nickname,
+    hostAvatar: hostEntry.avatar,
+    guestName: guestEntry.username,
+    guestNickname: guestEntry.nickname,
+    guestAvatar: guestEntry.avatar,
+    hostStats: hostEntry.stats,
+    guestStats: guestEntry.stats,
+    createdAt: Date.now()
+  });
+
+  // Bind room/role to both connections via wsState
+  const hostState = wsState.get(hostEntry.ws);
+  if (hostState) { hostState.room = room; hostState.role = 'host'; }
+  const guestState = wsState.get(guestEntry.ws);
+  if (guestState) { guestState.room = room; guestState.role = 'guest'; }
+
+  // Randomize red/black
+  const hostRed = Math.random() < 0.5;
+  const hostSide = hostRed ? 8 : 16;
+  const guestSide = hostRed ? 16 : 8;
+
+  const hostOppStats = guestEntry.stats || { gamesPlayed: 0, gamesWon: 0, rating: 1000 };
+  const guestOppStats = hostEntry.stats || { gamesPlayed: 0, gamesWon: 0, rating: 1000 };
+
+  send(hostEntry.ws, {
+    type: 'match_found',
+    room,
+    playerSide: hostSide,
+    opponentName: guestEntry.username,
+    opponentNickname: guestEntry.nickname,
+    opponentAvatar: guestEntry.avatar,
+    opponentStats: hostOppStats
+  });
+
+  send(guestEntry.ws, {
+    type: 'match_found',
+    room,
+    playerSide: guestSide,
+    opponentName: hostEntry.username,
+    opponentNickname: hostEntry.nickname,
+    opponentAvatar: hostEntry.avatar,
+    opponentStats: guestOppStats
+  });
+
+  console.log(`[${ts()}] 匹配成功 — 房间 ${room}: ${hostEntry.username || '匿名'} vs ${guestEntry.username || '匿名'}`);
+
+  // If more than 2 in queue, keep matching
+  if (matchQueue.length >= 2) tryMatch();
 }
 
 function send(ws, data) {
@@ -217,9 +302,8 @@ function send(ws, data) {
 wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
-  let clientRoom = null;
-  let clientRole = null; // 'host' | 'guest'
-  let clientUser = null; // 已登录用户名
+  const state = { room: null, role: null, user: null };
+  wsState.set(ws, state);
 
   console.log(`[${ts()}] 新连接`);
 
@@ -315,7 +399,7 @@ wss.on('connection', (ws) => {
         user.token = token;
         user.tokenExpiry = Date.now() + TOKEN_EXPIRY;
         saveUsers();
-        clientUser = username;
+        state.user = username;
         console.log(`[${ts()}] 用户登录: ${username}`);
         send(ws, { type: 'login_result', success: true, username, nickname: user.nickname, avatar: user.avatar || 0, token, message: '登录成功！' });
         break;
@@ -370,12 +454,12 @@ wss.on('connection', (ws) => {
       }
 
       case 'logout': {
-        if (clientUser && users[clientUser]) {
-          users[clientUser].token = null;
-          users[clientUser].tokenExpiry = 0;
+        if (state.user && users[state.user]) {
+          users[state.user].token = null;
+          users[state.user].tokenExpiry = 0;
           saveUsers();
         }
-        clientUser = null;
+        state.user = null;
         send(ws, { type: 'logout_result' });
         console.log(`[${ts()}] 用户登出`);
         break;
@@ -384,7 +468,7 @@ wss.on('connection', (ws) => {
       case 'auth_reconnect': {
         const found = findUserByToken(msg.token);
         if (found) {
-          clientUser = found.username;
+          state.user = found.username;
           send(ws, { type: 'auth_reconnect_result', success: true, username: found.username, nickname: found.data.nickname, avatar: found.data.avatar || 0 });
           console.log(`[${ts()}] 用户重连: ${found.username}`);
         } else {
@@ -393,17 +477,56 @@ wss.on('connection', (ws) => {
         break;
       }
 
+      // ==================== 匹配对战 ====================
+
+      case 'match_queue': {
+        if (state.room) { send(ws, { type: 'error', message: '你已在房间中' }); return; }
+        // Prevent double-queue
+        if (matchQueue.find(q => q.ws === ws)) {
+          send(ws, { type: 'error', message: '你已在匹配队列中' });
+          return;
+        }
+        const userData = state.user && users[state.user] ? users[state.user] : null;
+        matchQueue.push({
+          ws,
+          username: state.user,
+          nickname: userData ? userData.nickname : null,
+          avatar: userData ? (userData.avatar || 0) : 0,
+          stats: userData ? {
+            gamesPlayed: userData.gamesPlayed || 0,
+            gamesWon: userData.gamesWon || 0,
+            rating: userData.rating || 1000,
+            createdAt: userData.createdAt
+          } : null,
+          joinedAt: Date.now()
+        });
+        send(ws, { type: 'match_queued', position: matchQueue.length });
+        console.log(`[${ts()}] 玩家 ${state.user || '匿名'} 加入匹配队列 (位置 ${matchQueue.length})`);
+        tryMatch();
+        break;
+      }
+
+      case 'match_cancel': {
+        const idx = matchQueue.findIndex(q => q.ws === ws);
+        if (idx !== -1) {
+          matchQueue.splice(idx, 1);
+          send(ws, { type: 'match_cancelled' });
+          console.log(`[${ts()}] 玩家 ${state.user || '匿名'} 取消匹配`);
+        }
+        break;
+      }
+
       // ==================== 房间 ====================
 
       case 'create_room': {
-        if (clientRoom) { send(ws, { type: 'error', message: '你已在房间中' }); return; }
+        if (state.room) { send(ws, { type: 'error', message: '你已在房间中' }); return; }
         const room = generateRoom();
         if (!room) { send(ws, { type: 'error', message: '服务器满，请稍后再试' }); return; }
-        const hostData = clientUser && users[clientUser] ? users[clientUser] : null;
+        const hostData = state.user && users[state.user] ? users[state.user] : null;
         rooms.set(room, {
           host: ws,
           guest: null,
-          hostName: clientUser,
+          hostName: state.user,
           hostNickname: hostData ? hostData.nickname : null,
           hostAvatar: hostData ? (hostData.avatar || 0) : 0,
           guestName: null,
@@ -411,15 +534,15 @@ wss.on('connection', (ws) => {
           guestAvatar: 0,
           createdAt: Date.now()
         });
-        clientRoom = room;
-        clientRole = 'host';
+        state.room = room;
+        state.role = 'host';
         send(ws, { type: 'room_created', room, playerSide: 8 }); // RED=8
-        console.log(`[${ts()}] 房间 ${room} 已创建（${clientUser || '匿名'}）`);
+        console.log(`[${ts()}] 房间 ${room} 已创建（${state.user || '匿名'}）`);
         break;
       }
 
       case 'join_room': {
-        if (clientRoom) { send(ws, { type: 'error', message: '你已在房间中' }); return; }
+        if (state.room) { send(ws, { type: 'error', message: '你已在房间中' }); return; }
         const room = msg.room;
         if (!room || !rooms.has(room)) {
           send(ws, { type: 'error', message: '房间不存在，请检查房间号' });
@@ -431,12 +554,12 @@ wss.on('connection', (ws) => {
           return;
         }
         r.guest = ws;
-        r.guestName = clientUser;
+        r.guestName = state.user;
         r.createdAt = Date.now(); // 刷新活动时间
-        clientRoom = room;
-        clientRole = 'guest';
+        state.room = room;
+        state.role = 'guest';
 
-        const guestData = clientUser && users[clientUser] ? users[clientUser] : null;
+        const guestData = state.user && users[state.user] ? users[state.user] : null;
         r.guestNickname = guestData ? guestData.nickname : null;
         r.guestAvatar = guestData ? (guestData.avatar || 0) : 0;
         r.guestStats = guestData ? { gamesPlayed: guestData.gamesPlayed||0, gamesWon: guestData.gamesWon||0, rating: guestData.rating||1000, createdAt: guestData.createdAt } : null;
@@ -444,23 +567,23 @@ wss.on('connection', (ws) => {
         r.hostStats = hostData2 ? { gamesPlayed: hostData2.gamesPlayed||0, gamesWon: hostData2.gamesWon||0, rating: hostData2.rating||1000, createdAt: hostData2.createdAt } : null;
         const oppStats = r.hostStats || { gamesPlayed:0, gamesWon:0, rating:1000 };
         const guestStatsForHost = r.guestStats || { gamesPlayed:0, gamesWon:0, rating:1000 };
-        send(r.host, { type: 'opponent_joined', opponentName: clientUser, opponentNickname: r.guestNickname, opponentAvatar: r.guestAvatar, opponentStats: guestStatsForHost });
+        send(r.host, { type: 'opponent_joined', opponentName: state.user, opponentNickname: r.guestNickname, opponentAvatar: r.guestAvatar, opponentStats: guestStatsForHost });
         // 随机分配红黑方
         const hostRed = Math.random() < 0.5;
         const hostSide = hostRed ? 8 : 16;
         const guestSide = hostRed ? 16 : 8;
         send(r.host, { type: 'game_start', playerSide: hostSide, opponentName: r.guestName, opponentNickname: r.guestNickname, opponentAvatar: r.guestAvatar, opponentStats: guestStatsForHost });
         send(r.guest, { type: 'game_start', playerSide: guestSide, opponentName: r.hostName, opponentNickname: r.hostNickname, opponentAvatar: r.hostAvatar, opponentStats: oppStats });
-        console.log(`[${ts()}] 房间 ${room} 对手加入（${clientUser || '匿名'}），对局开始`);
+        console.log(`[${ts()}] 房间 ${room} 对手加入（${state.user || '匿名'}），对局开始`);
         break;
       }
 
       case 'move': {
-        if (!clientRoom) { send(ws, { type: 'error', message: '不在任何房间中' }); return; }
-        const r = rooms.get(clientRoom);
+        if (!state.room) { send(ws, { type: 'error', message: '不在任何房间中' }); return; }
+        const r = rooms.get(state.room);
         if (!r) return;
         r.createdAt = Date.now(); // 刷新活动时间
-        const opponent = clientRole === 'host' ? r.guest : r.host;
+        const opponent = state.role === 'host' ? r.guest : r.host;
         if (opponent) {
           send(opponent, { type: 'move', fr: msg.fr, fc: msg.fc, tr: msg.tr, tc: msg.tc });
         }
@@ -468,8 +591,8 @@ wss.on('connection', (ws) => {
       }
 
       case 'new_game': {
-        if (!clientRoom) { send(ws, { type: 'error', message: '不在任何房间中' }); return; }
-        const r = rooms.get(clientRoom);
+        if (!state.room) { send(ws, { type: 'error', message: '不在任何房间中' }); return; }
+        const r = rooms.get(state.room);
         if (!r) return;
         r.createdAt = Date.now(); // 刷新活动时间
         // 随机分配红黑方
@@ -478,49 +601,49 @@ wss.on('connection', (ws) => {
         const gSide = hostRed2 ? 16 : 8;
         send(r.host, { type: 'new_game', playerSide: hSide });
         if (r.guest) send(r.guest, { type: 'new_game', playerSide: gSide });
-        console.log(`[${ts()}] 房间 ${clientRoom} 新一局开始`);
+        console.log(`[${ts()}] 房间 ${state.room} 新一局开始`);
         break;
       }
 
       case 'undo_request': {
-        if (!clientRoom) return;
-        const r = rooms.get(clientRoom);
+        if (!state.room) return;
+        const r = rooms.get(state.room);
         if (!r) return;
         r.createdAt = Date.now();
-        const opponent = clientRole === 'host' ? r.guest : r.host;
+        const opponent = state.role === 'host' ? r.guest : r.host;
         if (opponent) {
-          send(opponent, { type: 'undo_request', from: clientUser || '对手' });
+          send(opponent, { type: 'undo_request', from: state.user || '对手' });
         }
         break;
       }
 
       case 'game_over': {
-        if (!clientRoom) return;
-        const r4 = rooms.get(clientRoom);
+        if (!state.room) return;
+        const r4 = rooms.get(state.room);
         if (!r4) return;
-        const opp4 = clientRole === 'host' ? r4.guest : r4.host;
+        const opp4 = state.role === 'host' ? r4.guest : r4.host;
         if (opp4) send(opp4, { type: 'game_over', reason: msg.reason, winner: msg.winner });
         break;
       }
 
       case 'side_switch_request': {
-        if (!clientRoom) return;
-        const r2 = rooms.get(clientRoom);
+        if (!state.room) return;
+        const r2 = rooms.get(state.room);
         if (!r2) return;
         r2.createdAt = Date.now();
-        const opp2 = clientRole === 'host' ? r2.guest : r2.host;
+        const opp2 = state.role === 'host' ? r2.guest : r2.host;
         if (opp2) {
-          send(opp2, { type: 'side_switch_request', from: clientUser || '对手' });
+          send(opp2, { type: 'side_switch_request', from: state.user || '对手' });
         }
         break;
       }
 
       case 'side_switch_response': {
-        if (!clientRoom) return;
-        const r3 = rooms.get(clientRoom);
+        if (!state.room) return;
+        const r3 = rooms.get(state.room);
         if (!r3) return;
         r3.createdAt = Date.now();
-        const opp3 = clientRole === 'host' ? r3.guest : r3.host;
+        const opp3 = state.role === 'host' ? r3.guest : r3.host;
         if (opp3) {
           send(opp3, { type: 'side_switch_response', accept: msg.accept });
         }
@@ -528,11 +651,11 @@ wss.on('connection', (ws) => {
       }
 
       case 'undo_response': {
-        if (!clientRoom) return;
-        const r = rooms.get(clientRoom);
+        if (!state.room) return;
+        const r = rooms.get(state.room);
         if (!r) return;
         r.createdAt = Date.now();
-        const opponent = clientRole === 'host' ? r.guest : r.host;
+        const opponent = state.role === 'host' ? r.guest : r.host;
         if (opponent) {
           send(opponent, { type: 'undo_response', accept: msg.accept });
         }
@@ -543,10 +666,10 @@ wss.on('connection', (ws) => {
       case 'webrtc_offer':
       case 'webrtc_answer':
       case 'webrtc_ice': {
-        if (!clientRoom) return;
-        const r = rooms.get(clientRoom);
+        if (!state.room) return;
+        const r = rooms.get(state.room);
         if (!r) return;
-        const opponent = clientRole === 'host' ? r.guest : r.host;
+        const opponent = state.role === 'host' ? r.guest : r.host;
         if (opponent) {
           send(opponent, { type: msg.type, data: msg.data });
         }
@@ -559,20 +682,27 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
-    if (clientRoom && rooms.has(clientRoom)) {
-      const r = rooms.get(clientRoom);
-      if (clientRole === 'host') {
+    // Remove from matchmaking queue
+    const qIdx = matchQueue.findIndex(q => q.ws === ws);
+    if (qIdx !== -1) {
+      matchQueue.splice(qIdx, 1);
+      console.log(`[${ts()}] 匹配队列移除断线玩家 ${state.user || '匿名'}`);
+    }
+    wsState.delete(ws);
+    if (state.room && rooms.has(state.room)) {
+      const r = rooms.get(state.room);
+      if (state.role === 'host') {
         if (r.guest) send(r.guest, { type: 'opponent_disconnected' });
-        rooms.delete(clientRoom);
-        console.log(`[${ts()}] 房间 ${clientRoom} 已关闭（房主离开）`);
+        rooms.delete(state.room);
+        console.log(`[${ts()}] 房间 ${state.room} 已关闭（房主离开）`);
       } else {
         if (r.host) send(r.host, { type: 'opponent_disconnected' });
         r.guest = null;
         r.guestName = null;
-        console.log(`[${ts()}] 房间 ${clientRoom} 对手离开`);
+        console.log(`[${ts()}] 房间 ${state.room} 对手离开`);
       }
     }
-    console.log(`[${ts()}] 连接断开${clientUser ? ' (' + clientUser + ')' : ''}`);
+    console.log(`[${ts()}] 连接断开${state.user ? ' (' + state.user + ')' : ''}`);
   });
 
   ws.on('error', (err) => {

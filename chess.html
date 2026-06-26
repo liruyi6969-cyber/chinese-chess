@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="中国象棋">
 <meta name="theme-color" content="#1a1008">
 <link rel="manifest" href="./manifest.json">
-<title>中国象棋 - 双人对战 & 人机对战</title>
+<title>中国象棋 - 匹配对战 & 人机对战</title>
 <style>
 /* ==================== 中国象棋 · 古典风格 ==================== */
 :root {
@@ -381,6 +381,16 @@ button:disabled {
  .room-panel .room-code { font-size: 28px; letter-spacing: 6px; }
  canvas { border-radius: 3px; box-shadow: 0 1px 6px rgba(0,0,0,0.3); }
 }
+
+/* matching-animations */
+.match-spinner{width:60px;height:60px;margin:25px auto;border:4px solid #e0d0a8;border-top:4px solid #8b2020;border-radius:50%;animation:matchSpin 1s linear infinite}
+@keyframes matchSpin{100%{transform:rotate(360deg)}}
+.match-dots{display:flex;gap:8px;justify-content:center;margin:10px 0}
+.match-dots span{width:10px;height:10px;border-radius:50%;background:#c9a050;animation:matchDotBounce 1.4s infinite ease-in-out both}
+.match-dots span:nth-child(1){animation-delay:-0.32s}
+.match-dots span:nth-child(2){animation-delay:-0.16s}
+.match-dots span:nth-child(3){animation-delay:0s}
+@keyframes matchDotBounce{0%,80%,100%{transform:scale(0);opacity:0.3}40%{transform:scale(1);opacity:1}}
 </style>
 </head>
 <body>
@@ -402,7 +412,7 @@ button:disabled {
  </span>
  <span id="grpMode">
  <span class="divider"></span>
- <button id="btnPvP" class="active" title="双人对战 (1)">双人</button>
+ <button id="btnPvP" class="active" title="匹配对战 (1)">匹配</button>
  <button id="btnPvAI" title="人机对战 (2)">人机</button>
  <button id="btnOnline" title="联机对战 (3)">联机</button>
  </span>
@@ -1511,6 +1521,7 @@ function unlockAudio() {
 let board = initBoard();
 let currentSide = RED;
 let selR = -1, selC = -1;
+let matchmakingActive = false;
 let gameMode = 'pvp';
 let playerSide = RED;
 let aiLevel = 2;
@@ -2520,7 +2531,7 @@ function updateUI() {
  } else {
  el.textContent = `${currentSide===RED?'红方':'黑方'}走棋`;
  const p2pActive = p2pDC && p2pDC.readyState === 'open';
- const md = p2pActive ? 'P2P直连对战' : gameMode==='online'?'联机对战':gameMode==='pvp'?'双人对战':`人机对战 · ${['','简单','中等','困难'][aiLevel]}`;
+ const md = p2pActive ? 'P2P直连对战' : gameMode==='online'?'联机对战':gameMode==='pvp'?'匹配对战':`人机对战 · ${['','简单','中等','困难'][aiLevel]}`;
  const ck = isChecked(board,currentSide)?' · 将军!':'';
  detail.textContent = md + ck + (pvpNameTag ? ' | ' + pvpNameTag : '');
  }
@@ -2599,9 +2610,28 @@ document.getElementById('btnNew').addEventListener('click', () => {
 });
 
 document.getElementById('btnPvP').addEventListener('click', () => {
+ if (matchmakingActive) {
+ sendWS({ type: 'match_cancel' });
+ matchmakingActive = false;
+ hideRoomPanel();
+ showMainMenu();
+ showToast('已取消匹配');
+ return;
+ }
+ if (gameMode === 'online') {
  resetOnlineState();
- switchToMode('pvp');
- document.getElementById('btnNew').click();
+ showMainMenu();
+ return;
+ }
+ matchmakingActive = true;
+ ensureWS(() => {
+ if (!sendWS({ type: 'match_queue' })) {
+ matchmakingActive = false;
+ showMainMenu();
+ return;
+ }
+ showRoomPanel('matching');
+ });
 });
 
 document.getElementById('btnPvAI').addEventListener('click', () => {
@@ -2685,6 +2715,10 @@ function triggerAI(bannedMove) {
 function resetOnlineState() {
  resetP2PState();
  p2pEnabled = false;
+ if (matchmakingActive) {
+ sendWS({ type: 'match_cancel' });
+ matchmakingActive = false;
+ }
  disconnectWS();
  wsStatus = 'disconnected';
  onlineRoom = null;
@@ -2815,6 +2849,9 @@ function connectWS(onOpen) {
  sendWS({ type: 'auth_reconnect', token: authToken });
  }
  if (onOpen) onOpen();
+ if (matchmakingActive) {
+ sendWS({ type: 'match_queue' });
+ }
  };
  ws.onmessage = (e) => {
  try { handleWSMessage(JSON.parse(e.data)); } catch(ex) {}
@@ -2943,6 +2980,46 @@ function flushWSQueue() {
 
 function handleWSMessage(msg) {
  switch (msg.type) {
+
+ // ========== 匹配对战 ==========
+ case 'match_queued':
+ if (msg.position) {
+ const matchStatusEl = document.getElementById('matchStatus');
+ if (matchStatusEl) matchStatusEl.textContent = '等待中... 队列位置: ' + msg.position;
+ }
+ break;
+
+ case 'match_found':
+ matchmakingActive = false;
+ onlineRoom = msg.room;
+ playerSide = msg.playerSide;
+ onlineRole = msg.playerSide === 8 ? 'host' : 'guest';
+ opponentNickname = msg.opponentNickname || msg.opponentName;
+ opponentAvatar = msg.opponentAvatar;
+ opponentStats = msg.opponentStats;
+ hideRoomPanel();
+ switchToMode('online');
+ updateWSIndicator();
+ resetGameForOnline();
+ showToast('🎯 匹配成功！你执' + (playerSide === 8 ? '红方' : '黑方'));
+ if (p2pEnabled && onlineRole === 'host') {
+ startP2PNegotiation('host');
+ }
+ break;
+
+ case 'match_cancelled':
+ matchmakingActive = false;
+ hideRoomPanel();
+ showMainMenu();
+ showToast('已退出匹配队列');
+ break;
+
+ case 'match_timeout':
+ matchmakingActive = false;
+ hideRoomPanel();
+ showMainMenu();
+ showToast((msg.message || '匹配超时，请重试'));
+ break;
 
  // ========== 服务器信息 ==========
  case 'server_info':
@@ -3644,6 +3721,25 @@ function showRoomPanel(mode, roomCode) {
  showRoomPanel('choose');
  };
  document.getElementById('btnCancelServer').onclick = () => showRoomPanel('choose');
+ } else if (mode === 'matching') {
+ // 匹配等待 UI
+ panel.innerHTML = '<h3>🔍 寻找对手中</h3>' +
+ '<p style="font-size:13px;color:#6b4a28;margin-bottom:14px;">正在为您匹配实力相近的对手...</p>' +
+ '<div class="match-spinner"></div>' +
+ '<div class="match-dots">' +
+ '<span></span><span></span><span></span>' +
+ '</div>' +
+ '<p style="font-size:11px;color:#999;margin-top:12px;" id="matchStatus">等待另一位玩家加入...</p>' +
+ '<div class="room-btns" style="margin-top:16px;">' +
+ '<button class="btn-cancel" id="btnCancelMatch">取消匹配</button>' +
+ '</div>';
+ document.getElementById('btnCancelMatch').onclick = () => {
+ sendWS({ type: 'match_cancel' });
+ matchmakingActive = false;
+ hideRoomPanel();
+ showMainMenu();
+ showToast('已取消匹配');
+ };
  } else if (mode === 'waiting') {
  // 构建二维码 URL：让手机扫描后直接打开页面
  const serverIP = (serverIPs.length > 0) ? serverIPs[0].ip : (wsServerAddr || window.location.hostname);
@@ -3784,7 +3880,7 @@ function showMainMenu() {
  </div>
  <p class="auth-sub">选择对战模式</p>
  <div class="welcome-btns">
- <button class="btn-menu pvp" id="menuPvP">双人对战</button>
+ <button class="btn-menu pvp" id="menuPvP">匹配对战</button>
  <button class="btn-menu pvai" id="menuPvAI">人机对战</button>
  <button class="btn-menu online" id="menuOnline">联机对战</button>
  </div>
@@ -3821,13 +3917,23 @@ function showMainMenu() {
 function startGameMode(mode) {
  hideWelcomeOverlay();
  if (mode === 'pvp') {
- switchToMode('pvp');
+ // 匹配对战：连接服务器并加入匹配队列
+ matchmakingActive = true;
+ ensureWS(() => {
+ if (!sendWS({ type: 'match_queue' })) {
+ matchmakingActive = false;
+ showMainMenu();
+ return;
+ }
+ showRoomPanel('matching');
+ });
+ return;
  } else if (mode === 'pvai') {
  playerSide = RED;
  switchToMode('pvai');
- }
  document.getElementById('btnNew').click();
- showToast(mode === 'pvp' ? '双人对战' : '人机对战');
+ showToast('人机对战');
+ }
 }
 
 function showAuthPanel(mode, extra) {
