@@ -2713,12 +2713,15 @@ function updateWSIndicator() {
 function getServerUrl() {
  // 优先使用用户自定义地址
  if (wsServerAddr) {
+ if (wsServerAddr.startsWith('ws://') || wsServerAddr.startsWith('wss://')) return wsServerAddr;
  const addr = wsServerAddr.includes(':') ? wsServerAddr : wsServerAddr + ':3456';
- return `ws://${addr}`;
+ const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+ return `${proto}//${addr}`;
  }
  // 如果页面由服务器提供（非 file://），使用同一地址
  if (window.location.protocol !== 'file:') {
- return `ws://${window.location.host}`;
+ const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+ return `${protocol}//${window.location.host}`;
  }
  // 本地文件打开：默认 localhost
  return 'ws://localhost:3456';
