@@ -1,3 +1,14 @@
 node_modules/
 data/
+*.bat
+*.lnk
+*.ico
+*.java
+demo.html
+preview_sprites.html
+xinxi.java
+sta.java
+miniprogram/
+package-lock.json
+Pictures/
 .DS_Store
