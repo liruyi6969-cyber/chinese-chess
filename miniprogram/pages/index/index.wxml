@@ -1,0 +1,23 @@
+<view class="container">
+  <view class="logo">🏯</view>
+  <view class="title">中国象棋</view>
+
+  <view class="menu">
+    <button class="menu-btn pvp" bindtap="onStartPvP">
+      <text class="menu-icon">👥</text>
+      <text>双人对战</text>
+    </button>
+    <button class="menu-btn ai" bindtap="onStartAi">
+      <text class="menu-icon">🤖</text>
+      <text>人机对战</text>
+    </button>
+    <button class="menu-btn online" bindtap="onStartOnline">
+      <text class="menu-icon">🌐</text>
+      <text>联机对战</text>
+    </button>
+  </view>
+
+  <view class="footer">
+    <text>微信小程序版 · 中国象棋</text>
+  </view>
+</view>

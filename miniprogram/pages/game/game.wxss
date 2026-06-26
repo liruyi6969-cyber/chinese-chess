@@ -1,0 +1,39 @@
+.container { padding: 10rpx 20rpx; min-height: 100vh; background: #f5f0e8; }
+.header { text-align: center; padding: 16rpx 0; }
+.title { font-size: 44rpx; font-weight: bold; color: #5c3d2e; letter-spacing: 4rpx; }
+
+.toolbar { display: flex; gap: 10rpx; flex-wrap: wrap; justify-content: center; margin-bottom: 12rpx; }
+.btn { padding: 12rpx 22rpx; background: linear-gradient(180deg, #fff9f0, #efe0c8); border: 2rpx solid #c9a96e; border-radius: 12rpx; font-size: 26rpx; color: #5c3d2e; line-height: 1.4; }
+.btn:active { background: #e8d5b5; }
+
+.board-wrap { width: 100%; aspect-ratio: 9/10; max-height: 700rpx; margin: 0 auto; }
+.board-canvas { width: 100%; height: 100%; border-radius: 16rpx; box-shadow: 0 4rpx 24rpx rgba(0,0,0,0.15), 0 0 0 10rpx #8b5e3c, 0 0 0 16rpx #5c3d2e; }
+
+.status-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 16rpx; padding: 16rpx 24rpx; background: #fff; border-radius: 16rpx; }
+.status-text { font-size: 30rpx; font-weight: bold; color: #3d3226; }
+.status-detail { font-size: 22rpx; color: #8b7355; }
+.captured { font-size: 28rpx; }
+
+.btn-back { margin: 20rpx auto; width: 300rpx; background: #eee; border-radius: 12rpx; font-size: 26rpx; text-align: center; padding: 14rpx 0; }
+
+/* 联机房间面板 */
+.room-panel { display: flex; justify-content: center; margin-bottom: 16rpx; }
+.room-card {
+  background: #fff; border-radius: 20rpx; padding: 32rpx; width: 100%; max-width: 560rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0,0,0,0.1); text-align: center;
+}
+.room-title { font-size: 36rpx; font-weight: bold; color: #3d3226; display: block; }
+.room-desc { font-size: 24rpx; color: #999; margin: 8rpx 0 20rpx; display: block; }
+.room-divider { border-top: 1rpx dashed #ddd; margin: 16rpx 0; }
+.room-input {
+  width: 200rpx; padding: 16rpx; font-size: 40rpx; text-align: center; letter-spacing: 12rpx;
+  border: 2rpx solid #c9a96e; border-radius: 12rpx; margin: 0 auto 12rpx;
+}
+.room-btn {
+  width: 80%; margin: 8rpx auto; padding: 18rpx 0; border-radius: 14rpx;
+  font-size: 28rpx; font-weight: bold; background: #f5f0e8; border: 2rpx solid #c9a96e; color: #5c3d2e;
+}
+.room-btn.primary { background: #5c3d2e; color: #fff; border-color: #5c3d2e; }
+.room-btn.cancel { background: #eee; color: #999; border-color: #ddd; font-size: 24rpx; }
+.room-code { font-size: 60rpx; font-weight: bold; color: #3b5998; letter-spacing: 16rpx; display: block; margin: 12rpx 0; }
+.room-status { font-size: 24rpx; color: #999; display: block; margin-bottom: 16rpx; }

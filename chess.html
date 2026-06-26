@@ -1,0 +1,4240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="中国象棋">
+<meta name="theme-color" content="#1a1008">
+<link rel="manifest" href="./manifest.json">
+<title>中国象棋 - 双人对战 & 人机对战</title>
+<style>
+/* ==================== 中国象棋 · 古典风格 ==================== */
+:root {
+ --bg: #1a1008;
+ --panel: #faf3e6;
+
+ 
+ --panel-dark: #ebe0cd;
+ --text: #4a3020;
+ --text-light: #8b6914;
+ --accent: #b53c3c;
+ --gold: #b8942e;
+ --gold-light: #d4b860;
+ --jade: #5a8a6a;
+ --wood-dark: #3d2210;
+ --wood-mid: #6b3a20;
+ --board: #e8d5a3;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+ font-family: "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+ background: var(--bg);
+ background-image:
+ radial-gradient(ellipse at 30% 20%, #3d2210 0%, transparent 60%),
+ radial-gradient(ellipse at 70% 80%, #2a1508 0%, transparent 60%),
+ linear-gradient(180deg, #1a1008 0%, #2c1810 50%, #1a0e06 100%);
+ min-height: 100vh; min-height: 100dvh;
+ display: flex; justify-content: center; align-items: flex-start;
+ padding: env(safe-area-inset-top,4px) env(safe-area-inset-right,8px) env(safe-area-inset-bottom,4px) env(safe-area-inset-left,8px);
+ color: var(--text);
+ -webkit-tap-highlight-color: transparent;
+ user-select: none; -webkit-user-select: none;
+ position: relative;
+}
+body::before {
+ content: ''; position: fixed; inset:0; pointer-events:none; z-index:0;
+ background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='60' height='60' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+ opacity: 0.5;
+}
+.container { width: 100%; max-width: 460px; position: relative; z-index:1; display:flex; flex-direction:column; min-height:100vh; min-height:100dvh; }
+
+/* ---------- 标题 ---------- */
+.header { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:2px; flex-wrap:wrap; }
+.header h1 {
+ font-size: 22px; font-weight: 800; letter-spacing: 4px;
+ color: var(--gold-light);
+ text-shadow: 0 2px 8px rgba(0,0,0,0.5), 0 0 40px rgba(184,148,46,0.15);
+ font-family: "KaiTi","STKaiti","楷体","PingFang SC","Microsoft YaHei",serif;
+}
+
+/* ---------- 工具栏 ---------- */
+.toolbar {
+ display: flex; gap: 4px; flex-wrap: wrap; justify-content: center;
+ margin-bottom: 2px; align-items: center;
+}
+.toolbar button {
+ padding: 4px 10px;
+ border: 1px solid #5c3a1e;
+ background: linear-gradient(180deg, #6b4a28 0%, #4a2a10 100%);
+ color: #d4b860;
+ border-radius: 5px; font-size: 12px;
+ font-weight: 600; cursor: pointer; letter-spacing: 0.5px;
+ transition: all 0.2s; font-family: inherit; min-height: 28px;
+ box-shadow: 0 2px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.toolbar button:hover {
+ background: linear-gradient(180deg, #7d5a34 0%, #5a3618 100%);
+ color: #e8d080;
+ border-color: #8b6914;
+}
+.toolbar button:active { transform: scale(0.96); }
+.toolbar button.active {
+ background: linear-gradient(180deg, #a04030 0%, #7a2020 100%);
+ color: #ffe8c0; border-color: #c05040;
+ box-shadow: 0 2px 8px rgba(180,40,40,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+.toolbar button.ai-active {
+ background: linear-gradient(180deg, #3a6a4a 0%, #1a4020 100%);
+ color: #c0e8c0; border-color: #4a8a5a;
+ box-shadow: 0 2px 8px rgba(30,80,40,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+.toolbar button.online-active {
+ background: linear-gradient(180deg, #2a4080 0%, #102050 100%);
+ color: #c0d0f0; border-color: #4060a0;
+ box-shadow: 0 2px 8px rgba(30,40,120,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+.toolbar .divider { width:1px; height:16px; background:#5c3a1e; margin:0 2px; align-self:center; }
+.toolbar select {
+ padding:4px 8px; border:1px solid #5c3a1e; border-radius:5px;
+ background:linear-gradient(180deg,#5a3a1e,#3a1e0a); color:#d4b860;
+ font-size:12px; font-weight:600; font-family:inherit; cursor:pointer; min-height:28px;
+}
+
+/* ---------- 棋盘 ---------- */
+.board-wrap {
+ position: relative; width: 100%; aspect-ratio: 9/10;
+ max-height: min(460px, calc(100dvh - 140px)); margin: 0 auto; flex:1;
+ display:flex; align-items:center;
+}
+/* 玩家信息栏 */
+.player-bar {
+ display:flex; align-items:center; justify-content:center; gap:8px;
+ padding:3px 10px; min-height:28px;
+}
+.player-bar.hidden { display:none; }
+.player-bar .pl-avatar { font-size:22px; line-height:1; }
+.player-bar .pl-name {
+ font-size:13px; font-weight:700; color:#ffe0b0;
+ text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+ min-width:50px; text-align:center;
+}
+.player-bar .pl-timer {
+ font-size:17px; font-weight:700; font-family:"PingFang SC","Microsoft YaHei",monospace;
+ background:rgba(0,0,0,0.65); color:#ffe0b0;
+ padding:2px 10px; border-radius:5px; min-width:48px; text-align:center;
+ transition: all 0.2s;
+}
+.player-bar .pl-timer.active {
+ box-shadow: 0 0 0 2px rgba(255,215,0,0.85);
+ color:#fff; background:rgba(0,0,0,0.8);
+}
+.player-bar .pl-timer.urgent {
+ color:#ff4444 !important;
+ animation: timerBlink 0.5s infinite;
+}
+.pl-avatar { cursor:pointer; transition: transform 0.15s; }
+.pl-avatar:hover { transform: scale(1.2); }
+.profile-popup { text-align:center; line-height:1.8; }
+.profile-popup .pf-avatar { font-size:48px; }
+.profile-popup .pf-name { font-size:18px; font-weight:700; color:#3d2210; }
+.profile-popup .pf-stat { font-size:13px; color:#6b4a28; }
+
+@keyframes timerBlink {
+ 0%,100%{opacity:1} 50%{opacity:0.4}
+}
+
+canvas {
+ display:block; width:100%; height:100%; border-radius: 4px;
+ box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+ cursor: pointer; touch-action: manipulation;
+}
+
+/* ---------- 状态栏 ---------- */
+.status-bar {
+ display: flex; justify-content: space-between; align-items: center;
+ margin-top: 4px; padding: 6px 12px;
+ background: linear-gradient(180deg, #5a3a1e, #3d2210);
+ border: 1px solid #6b4a28;
+ border-radius: 6px;
+ box-shadow: 0 2px 8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.status-text { font-size: 13px; font-weight: 700; color: #e0c880; letter-spacing: 1px; }
+.status-turn { font-size: 10px; color: #a08050; letter-spacing: 0.5px; }
+.captured { display: flex; gap: 4px; flex-wrap: wrap; max-width: 200px; justify-content: flex-end; }
+.captured span { font-size: 18px; opacity: 0.7; }
+
+/* ---------- Toast ---------- */
+.toast {
+ position: fixed; top: 24px; left: 50%; transform: translateX(-50%) translateY(-130px);
+ background: linear-gradient(180deg, #5a3a1e, #3d2210);
+ color: #e0c880; padding: 10px 28px;
+ border: 1px solid #8b6914; border-radius: 6px;
+ font-size: 14px; font-weight: 700; letter-spacing: 1px;
+ z-index: 100; pointer-events: none; opacity: 0;
+ box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+ transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s;
+}
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* ---------- 房间覆盖层 ---------- */
+.room-overlay {
+ position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+ background: rgba(10,5,2,0.7); backdrop-filter: blur(2px);
+ display: flex; justify-content: center; align-items: center;
+ z-index: 1000;
+}
+.room-overlay.hidden { display: none; }
+.room-panel {
+ background: linear-gradient(180deg, #faf3e6 0%, #f0e4cc 100%);
+ border: 2px solid #8b6914;
+ border-radius: 10px; padding: 20px 16px;
+ box-shadow:
+ 0 8px 40px rgba(0,0,0,0.5),
+ inset 0 0 0 2px #e8d080,
+ inset 0 0 0 5px #faf3e6,
+ inset 0 0 0 7px #c9a050;
+ text-align: center; max-width: 350px; width: 90%;
+ position: relative;
+}
+.room-panel h3 {
+ font-size: 18px; margin-bottom: 14px; color: #3d2210;
+ letter-spacing: 2px; font-family: "KaiTi","STKaiti","楷体",serif;
+}
+.room-panel p { font-size: 13px; color: #6b4a28; margin-bottom: 10px; }
+.room-panel .room-code {
+ font-size: 34px; font-weight: 800; letter-spacing: 8px;
+ color: #8b2020; background: linear-gradient(180deg, #fff8e8, #f0e0c0);
+ border: 2px solid #c9a050; border-radius: 8px;
+ padding: 8px 16px; margin: 14px 0; user-select: text;
+ font-family: "KaiTi","STKaiti","楷体",serif;
+ text-shadow: 0 1px 2px rgba(139,32,32,0.2);
+}
+.room-panel input {
+ width: 100%; padding: 10px 14px; font-size: 20px; text-align: center;
+ letter-spacing: 6px;
+ border: 2px solid #c9a050; border-radius: 8px;
+ background: #fff8e8;
+ font-family: inherit; color: #3d2210; margin-bottom: 12px;
+}
+.room-panel input:focus { outline: none; border-color: #8b2020; box-shadow: 0 0 8px rgba(139,32,32,0.15); }
+.room-btns { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+.room-btns button {
+ padding: 10px 22px; border-radius: 6px;
+ font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit;
+ transition: all 0.2s; letter-spacing: 1px;
+}
+.room-btns .btn-confirm {
+ background: linear-gradient(180deg, #8b2020, #5a1010);
+ color: #ffe8c0; border: 1px solid #a03030;
+ box-shadow: 0 3px 8px rgba(139,32,32,0.3);
+}
+.room-btns .btn-confirm:hover { background: linear-gradient(180deg, #a03030, #6a1818); }
+.room-btns .btn-cancel {
+ background: linear-gradient(180deg, #e8d8c0, #c8b898);
+ color: #5a3a1e; border: 1px solid #a08060;
+}
+.room-btns .btn-cancel:hover { background: linear-gradient(180deg, #f0e0c8, #d0c0a0); }
+
+/* ---------- WebSocket 指示器 ---------- */
+.ws-indicator {
+ display: inline-flex; align-items: center; gap: 6px; font-size: 11px;
+ margin-left: 12px; color: #a08050; letter-spacing: 0.5px;
+}
+.ws-dot { width: 7px; height: 7px; border-radius: 50%; background: #555; transition: background 0.3s; }
+.ws-dot.connected { background: #5a8a4a; box-shadow: 0 0 6px rgba(90,138,74,0.5); }
+.ws-dot.connecting { background: #c08030; animation: pulse-dot 0.8s infinite; }
+@keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ---------- 欢迎界面 ---------- */
+.welcome-overlay {
+ position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+ background:
+ radial-gradient(ellipse at 30% 0%, #4a2010 0%, transparent 50%),
+ radial-gradient(ellipse at 70% 100%, #2a1008 0%, transparent 50%),
+ linear-gradient(180deg, #1a0c04 0%, #2c1810 40%, #1a0c04 100%);
+ display: flex; justify-content: center; align-items: center;
+ z-index: 2000; flex-direction: column;
+}
+.welcome-overlay.hidden { display: none; }
+.welcome-logo {
+ font-size: 56px; margin-bottom: 4px;
+ filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
+}
+.welcome-title {
+ font-size: 30px; font-weight: 800; color: #e0c880; letter-spacing: 8px;
+ margin-bottom: 24px;
+ font-family: "KaiTi","STKaiti","楷体",serif;
+ text-shadow: 0 2px 12px rgba(0,0,0,0.5), 0 0 60px rgba(184,148,46,0.2);
+}
+.welcome-card {
+ background: linear-gradient(180deg, #faf3e6 0%, #f0e4cc 100%);
+ border: 2px solid #8b6914;
+ border-radius: 12px; padding: 20px 18px 16px;
+ box-shadow:
+ 0 12px 48px rgba(0,0,0,0.5),
+ inset 0 0 0 2px #e8d080,
+ inset 0 0 0 5px #faf3e6,
+ inset 0 0 0 7px #c9a050;
+ text-align: center; max-width: 360px; width: 90%;
+ position: relative;
+}
+.welcome-card h3 { font-size: 18px; margin-bottom: 6px; color: #3d2210; letter-spacing: 2px; font-family: "KaiTi","STKaiti","楷体",serif; }
+.welcome-card .auth-sub { font-size: 12px; color: #8b6914; margin-bottom: 16px; }
+.avatar-option.selected { background: #ffe0b0; box-shadow: 0 0 0 2px #8b6914; transform: scale(1.15); }
+.avatar-option:hover:not(.selected) { background: #f5f0e5; transform: scale(1.08); }
+.welcome-card input {
+ width: 100%; padding: 10px 14px; font-size: 14px;
+ border: 2px solid #c9a050; border-radius: 8px;
+ background: #fff8e8; font-family: inherit; color: #3d2210; margin-bottom: 10px;
+ transition: border-color 0.2s;
+}
+.welcome-card input:focus { outline: none; border-color: #8b2020; box-shadow: 0 0 8px rgba(139,32,32,0.15); }
+.welcome-card .auth-error { color: #c03030; font-size: 12px; margin-bottom: 6px; min-height: 18px; }
+.welcome-card .welcome-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.welcome-card .welcome-btns button {
+ width: 100%; padding: 12px 0; border: none; border-radius: 6px;
+ font-size: 15px; font-weight: 700; cursor: pointer; font-family: inherit;
+ transition: all 0.2s; letter-spacing: 2px;
+}
+.welcome-card .btn-login {
+ background: linear-gradient(180deg, #8b2020, #5a1010);
+ color: #ffe8c0; box-shadow: 0 3px 10px rgba(139,32,32,0.3);
+}
+.welcome-card .btn-login:hover { background: linear-gradient(180deg, #a03030, #6a1818); }
+.welcome-card .btn-guest {
+ background: linear-gradient(180deg, #e8d8c0, #c8b898);
+ color: #5a3a1e; border: 1px solid #a08060;
+}
+.welcome-card .btn-guest:hover { background: linear-gradient(180deg, #f0e0c8, #d0c0a0); }
+.welcome-card .btn-register-link { background: none; color: #8b6914; font-size: 13px; font-weight: 600; padding: 6px 0; }
+.welcome-card .btn-register-link:hover { color: #5a3010; }
+.welcome-card .btn-menu {
+ width: 100%; padding: 12px 0;
+ border: 2px solid #c9a050; border-radius: 8px;
+ background: linear-gradient(180deg, #fff8e8, #f0dcb8);
+ color: #4a2a10; font-size: 15px; font-weight: 700; cursor: pointer;
+ font-family: "KaiTi","STKaiti","楷体",serif;
+ transition: all 0.2s; letter-spacing: 2px;
+ box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+.welcome-card .btn-menu:hover {
+ background: linear-gradient(180deg, #fffef0, #f8e8c8);
+ border-color: #b8942e; transform: translateY(-2px);
+ box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+.welcome-card .btn-menu.pvp { border-left: 5px solid #8b2020; }
+.welcome-card .btn-menu.pvai { border-left: 5px solid #3a6a3a; }
+.welcome-card .btn-menu.online { border-left: 5px solid #2a4080; }
+.welcome-card .menu-user-row { display: flex; gap: 10px; margin-top: 14px; }
+.welcome-card .menu-user-row button {
+ flex: 1; padding: 9px 0;
+ border: 1px solid #c9a050; border-radius: 6px;
+ background: linear-gradient(180deg, #f5ede0, #e8d8c0);
+ color: #6b4a28; font-size: 13px; font-weight: 600;
+ cursor: pointer; font-family: inherit; transition: all 0.2s; letter-spacing: 1px;
+}
+.welcome-card .menu-user-row button:hover { background: #f0e0c8; border-color: #b8942e; }
+.welcome-card .auth-links { font-size: 12px; margin-top: 10px; }
+.welcome-card .auth-links a { color: #8b6914; cursor: pointer; text-decoration: none; border-bottom: 1px dotted #c9a050; }
+.welcome-card .auth-links a:hover { color: #5a3010; border-color: #8b6914; }
+
+/* ---------- 用户按钮 ---------- */
+.user-btn {
+ padding: 4px 10px; border: 1px solid #8b6914;
+ background: linear-gradient(180deg, #6b4a28, #4a2a10);
+ color: #d4b860; border-radius: 6px; font-size: 12px;
+ font-weight: 700; cursor: pointer; letter-spacing: 0.5px;
+ transition: all 0.2s; font-family: inherit; min-height: 28px;
+ box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+ white-space: nowrap;
+}
+.user-btn:hover { background: linear-gradient(180deg, #7d5a34, #5a3618); color: #ffe8c0; border-color: #b8942e; }
+
+/* ---------- 禁用按钮 ---------- */
+button:disabled {
+ opacity: 0.4; cursor: not-allowed; pointer-events: none;
+}
+
+@media (max-width: 460px) {
+ body { padding: 2px 4px; }
+ .container { max-width: 100%; }
+ .header { gap:4px; margin-bottom:1px; }
+ .header h1 { font-size: 17px; letter-spacing: 2px; }
+ .toolbar { gap:3px; margin-bottom:1px; }
+ .toolbar button { padding: 6px 9px; font-size: 12px; min-height: 34px; border-radius:4px; }
+ .toolbar select { padding:6px 8px; font-size:12px; min-height:34px; }
+ .toolbar .divider { height:14px; margin:0 1px; }
+ .user-btn { padding: 6px 9px; font-size: 12px; min-height: 34px; }
+ .board-wrap { max-height: min(420px, calc(100dvh - 150px)); }
+ .player-bar { gap:6px; padding:2px 6px; min-height:24px; }
+ .player-bar .pl-avatar { font-size:20px; }
+ .player-bar .pl-name { font-size:12px; min-width:40px; }
+ .player-bar .pl-timer { font-size:15px; padding:2px 8px; min-width:40px; }
+ .status-bar { margin-top:2px; padding:5px 8px; }
+ .status-text { font-size:12px; }
+ .welcome-card { padding: 16px 12px 12px; max-width: 340px; }
+ .welcome-card .btn-menu { padding: 14px 0; font-size: 16px; }
+ .room-panel { padding: 16px 12px; max-width: 320px; }
+ .room-panel .room-code { font-size: 28px; letter-spacing: 6px; }
+ canvas { border-radius: 3px; box-shadow: 0 1px 6px rgba(0,0,0,0.3); }
+}
+</style>
+</head>
+<body>
+<div class="container">
+ <div class="header"><h1>中国象棋</h1><button id="btnUser" class="user-btn" title="登录/注册 (L)">登录</button></div>
+ <div class="toolbar">
+ <button id="btnMenu" title="返回主菜单 (M)">菜单</button>
+ <span id="grpGame" style="display:none">
+ <span class="divider"></span>
+ <button id="btnNew" title="新游戏 (N)">新游戏</button>
+ <button id="btnUndo" title="悔棋 (U)">悔棋</button>
+ <span id="grpAiLevel">
+ <select id="aiLevel">
+ <option value="1">简单</option>
+ <option value="2" selected>中等</option>
+ <option value="3">困难</option>
+ </select>
+ </span>
+ </span>
+ <span id="grpMode">
+ <span class="divider"></span>
+ <button id="btnPvP" class="active" title="双人对战 (1)">双人</button>
+ <button id="btnPvAI" title="人机对战 (2)">人机</button>
+ <button id="btnOnline" title="联机对战 (3)">联机</button>
+ </span>
+ <span class="divider"></span>
+ <button id="btnSide" title="切换执子 (S)">换边</button>
+ </div>
+
+ <div class="player-bar hidden" id="playerBarBlack">
+  <span class="pl-avatar" id="blackAvatar">👑</span>
+  <span class="pl-name" id="blackName">黑方</span>
+  <span class="pl-timer" id="timerBlackBox">30″</span>
+ </div>
+ <div class="board-wrap">
+ <canvas id="board"></canvas>
+ </div>
+ <div class="player-bar hidden" id="playerBarRed">
+  <span class="pl-avatar" id="redAvatar">👑</span>
+  <span class="pl-name" id="redName">红方</span>
+  <span class="pl-timer" id="timerRedBox">30″</span>
+ </div>
+
+ <div class="status-bar">
+ <div>
+ <div class="status-text" id="statusText">红方走棋</div>
+ <div class="status-turn" id="statusDetail"></div>
+ </div>
+ <div class="captured" id="capturedPieces"></div>
+ </div>
+ <span class="ws-indicator" id="wsIndicator" style="display:none">
+ <span class="ws-dot disconnected" id="wsDot"></span>
+ <span id="wsLabel">未连接</span>
+ </span>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="welcome-overlay" id="welcomeOverlay">
+ <div class="welcome-logo">象棋</div>
+ <div class="welcome-title">中国象棋</div>
+ <div class="welcome-card" id="welcomeCard">
+ </div>
+</div>
+
+<div class="room-overlay hidden" id="roomOverlay">
+ <div class="room-panel" id="roomPanel">
+ </div>
+</div>
+
+<script>
+// ==================== 引擎常量 ====================
+const EMPTY = 0;
+const KING = 1, ADVISOR = 2, ELEPHANT = 3, KNIGHT = 4, ROOK = 5, CANNON = 6, PAWN = 7;
+const RED = 8, BLACK = 16;
+const TYPE_MASK = 7;
+const COLOR_MASK = 24;
+
+function piece(c, t) { return c | t; }
+function color(p) { return p & COLOR_MASK; }
+function type(p) { return p & TYPE_MASK; }
+function enemy(c) { return c === RED ? BLACK : RED; }
+
+const NAMES = {};
+NAMES[RED|KING]='帅'; NAMES[RED|ADVISOR]='仕'; NAMES[RED|ELEPHANT]='相';
+NAMES[RED|KNIGHT]='馬'; NAMES[RED|ROOK]='車'; NAMES[RED|CANNON]='炮'; NAMES[RED|PAWN]='兵';
+NAMES[BLACK|KING]='将'; NAMES[BLACK|ADVISOR]='士'; NAMES[BLACK|ELEPHANT]='象';
+NAMES[BLACK|KNIGHT]='馬'; NAMES[BLACK|ROOK]='車'; NAMES[BLACK|CANNON]='砲'; NAMES[BLACK|PAWN]='卒';
+
+function initBoard() {
+ const b = Array.from({length:10}, () => new Array(9).fill(EMPTY));
+ b[0][0]=BLACK|ROOK; b[0][1]=BLACK|KNIGHT; b[0][2]=BLACK|ELEPHANT; b[0][3]=BLACK|ADVISOR; b[0][4]=BLACK|KING; b[0][5]=BLACK|ADVISOR; b[0][6]=BLACK|ELEPHANT; b[0][7]=BLACK|KNIGHT; b[0][8]=BLACK|ROOK;
+ b[2][1]=BLACK|CANNON; b[2][7]=BLACK|CANNON;
+ b[3][0]=BLACK|PAWN; b[3][2]=BLACK|PAWN; b[3][4]=BLACK|PAWN; b[3][6]=BLACK|PAWN; b[3][8]=BLACK|PAWN;
+ b[9][0]=RED|ROOK; b[9][1]=RED|KNIGHT; b[9][2]=RED|ELEPHANT; b[9][3]=RED|ADVISOR; b[9][4]=RED|KING; b[9][5]=RED|ADVISOR; b[9][6]=RED|ELEPHANT; b[9][7]=RED|KNIGHT; b[9][8]=RED|ROOK;
+ b[7][1]=RED|CANNON; b[7][7]=RED|CANNON;
+ b[6][0]=RED|PAWN; b[6][2]=RED|PAWN; b[6][4]=RED|PAWN; b[6][6]=RED|PAWN; b[6][8]=RED|PAWN;
+ return b;
+}
+
+function cloneBoard(b) { return b.map(r => [...r]); }
+
+function inBoard(r, c) { return r >= 0 && r <= 9 && c >= 0 && c <= 8; }
+
+function clearPath(b, fr, fc, tr, tc) {
+ if (fr === tr) {
+ const s = fc < tc ? 1 : -1;
+ for (let c = fc + s; c !== tc; c += s) if (b[fr][c] !== EMPTY) return false;
+ } else {
+ const s = fr < tr ? 1 : -1;
+ for (let r = fr + s; r !== tr; r += s) if (b[r][fc] !== EMPTY) return false;
+ }
+ return true;
+}
+
+function piecesBetween(b, fr, fc, tr, tc) {
+ let n = 0;
+ if (fr === tr) {
+ const s = fc < tc ? 1 : -1;
+ for (let c = fc + s; c !== tc; c += s) if (b[fr][c] !== EMPTY) n++;
+ } else {
+ const s = fr < tr ? 1 : -1;
+ for (let r = fr + s; r !== tr; r += s) if (b[r][fc] !== EMPTY) n++;
+ }
+ return n;
+}
+
+function canMove(b, fr, fc, tr, tc) {
+ const p = b[fr][fc];
+ if (p === EMPTY) return false;
+ const t = b[tr][tc];
+ if (t !== EMPTY && color(t) === color(p)) return false;
+ if (!inBoard(tr, tc) || (fr === tr && fc === tc)) return false;
+
+ const pc = color(p), tp = type(p);
+ const dr = tr - fr, dc = tc - fc;
+ const adr = Math.abs(dr), adc = Math.abs(dc);
+
+ switch (tp) {
+ case KING:
+ if (adr + adc !== 1) return false;
+ if (pc === RED && (tr < 7 || tr > 9 || tc < 3 || tc > 5)) return false;
+ if (pc === BLACK && (tr < 0 || tr > 2 || tc < 3 || tc > 5)) return false;
+ return true;
+ case ADVISOR:
+ if (adr !== 1 || adc !== 1) return false;
+ if (pc === RED && (tr < 7 || tr > 9 || tc < 3 || tc > 5)) return false;
+ if (pc === BLACK && (tr < 0 || tr > 2 || tc < 3 || tc > 5)) return false;
+ return true;
+ case ELEPHANT:
+ if (adr !== 2 || adc !== 2) return false;
+ if (pc === RED && tr < 5) return false;
+ if (pc === BLACK && tr > 4) return false;
+ if (b[fr + dr/2][fc + dc/2] !== EMPTY) return false;
+ return true;
+ case KNIGHT:
+ if (!((adr === 2 && adc === 1) || (adr === 1 && adc === 2))) return false;
+ if (adr === 2 && b[fr + (dr>0?1:-1)][fc] !== EMPTY) return false;
+ if (adc === 2 && b[fr][fc + (dc>0?1:-1)] !== EMPTY) return false;
+ return true;
+ case ROOK:
+ if (dr !== 0 && dc !== 0) return false;
+ return clearPath(b, fr, fc, tr, tc);
+ case CANNON:
+ if (dr !== 0 && dc !== 0) return false;
+ const cnt = piecesBetween(b, fr, fc, tr, tc);
+ if (b[tr][tc] === EMPTY) return cnt === 0;
+ return cnt === 1;
+ case PAWN:
+ if (adr + adc !== 1) return false;
+ if (pc === RED) {
+ if (dr > 0) return false;
+ if (fr > 4 && dc !== 0) return false;
+ return true;
+ } else {
+ if (dr < 0) return false;
+ if (fr < 5 && dc !== 0) return false;
+ return true;
+ }
+ }
+ return false;
+}
+
+function findKing(b, side) {
+ for (let r = 0; r < 10; r++)
+ for (let c = 0; c < 9; c++)
+ if (b[r][c] === (side | KING)) return [r, c];
+ return null;
+}
+
+// ==================== 长将/长捉/局面重复检测 ====================
+
+// 局面哈希（用于检测重复局面）
+function boardHash(b, side) {
+ const a = new Array(91);
+ let idx = 0;
+ for (let r = 0; r < 10; r++)
+ for (let c = 0; c < 9; c++)
+ a[idx++] = b[r][c];
+ a[90] = side === RED ? 'R' : 'B';
+ return a.join(',');
+}
+
+// 查找移动后棋子威胁的对方棋子（非将/帅）
+function findThreatenedPiece(b, tr, tc) {
+ const piece = b[tr][tc];
+ if (!piece) return null;
+ const side = color(piece);
+ const opp = enemy(side);
+ for (let r = 0; r < 10; r++) {
+ for (let c = 0; c < 9; c++) {
+ const tgt = b[r][c];
+ if (!tgt || color(tgt) !== opp) continue;
+ if (type(tgt) === KING) continue; // 将帅由长将检测处理
+ if (canMove(b, tr, tc, r, c)) return r + ',' + c;
+ }
+ }
+ return null;
+}
+
+// 检查某方所有合法走法是否都将军对方（例外判断）
+function allMovesGiveCheck(b, side) {
+ const moves = genMoves(b, side);
+ if (moves.length === 0) return true;
+ const opp = enemy(side);
+ for (const m of moves) {
+ const piece = b[m.fr][m.fc], cap = b[m.tr][m.tc];
+ b[m.tr][m.tc] = piece; b[m.fr][m.fc] = EMPTY;
+ const givesCheck = isChecked(b, opp);
+ b[m.fr][m.fc] = piece; b[m.tr][m.tc] = cap;
+ if (!givesCheck) return false;
+ }
+ return true;
+}
+
+// 检查某方所有合法走法是否都捉同一棋子（例外判断）
+function allMovesChaseSamePiece(b, side, targetPos) {
+ const moves = genMoves(b, side);
+ if (moves.length === 0) return true;
+ for (const m of moves) {
+ const piece = b[m.fr][m.fc], cap = b[m.tr][m.tc];
+ b[m.tr][m.tc] = piece; b[m.fr][m.fc] = EMPTY;
+ const threatened = findThreatenedPiece(b, m.tr, m.tc);
+ b[m.fr][m.fc] = piece; b[m.tr][m.tc] = cap;
+ if (threatened !== targetPos) return false;
+ }
+ return true;
+}
+
+// 检测局面是否重复出现3次（排除将军局面，将军局面由长将检测处理）
+function checkPositionRepetition(sideThatMoved) {
+ if (positionHistory.length < 3) return null;
+ // 如果当前对方被将军，交给长将检测处理，避免误判为"长打"
+ if (isChecked(board, enemy(sideThatMoved))) return null;
+ const curHash = positionHistory[positionHistory.length - 1].hash;
+ let count = 0;
+ for (const entry of positionHistory) {
+ if (entry.hash === curHash) count++;
+ }
+ if (count >= 3) {
+ return {
+ type: 'position_repetition',
+ side: sideThatMoved,
+ reason: '相同局面重复三次（长打）',
+ winner: enemy(sideThatMoved)
+ };
+ }
+ return null;
+}
+
+// 检测长将：同一将军局面在连续将军序列中重复出现3次
+function checkPerpetualCheck(sideThatMoved) {
+ if (positionHistory.length < 5) return null;
+ const opp = enemy(sideThatMoved);
+ // 当前局面对方必须被将军
+ if (!isChecked(board, opp)) return null;
+
+ const curHash = positionHistory[positionHistory.length - 1].hash;
+
+ // 收集 sideThatMoved 连续将军序列中的局面哈希
+ const checkHashes = [];
+ for (let i = positionHistory.length - 1; i >= 0; i--) {
+ const entry = positionHistory[i];
+ if (entry.side !== sideThatMoved) continue;
+ if (!entry.opponentInCheck) break; // 连续将军序列中断
+ checkHashes.push(entry.hash);
+ }
+
+ // 统计当前相同局面在连续将军序列中出现的次数
+ let sameCount = 0;
+ for (const h of checkHashes) {
+ if (h === curHash) sameCount++;
+ }
+ if (sameCount < 3) return null;
+
+ // 例外：undo最后一步，检查是否所有合法走法都将军（别无选择不判违规）
+ const le = positionHistory[positionHistory.length - 1];
+ board[le.fr][le.fc] = le.piece;
+ board[le.tr][le.tc] = le.captured;
+ const allCheck = allMovesGiveCheck(board, sideThatMoved);
+ board[le.tr][le.tc] = le.piece;
+ board[le.fr][le.fc] = EMPTY;
+ if (allCheck) return null;
+
+ return {
+ type: 'perpetual_check',
+ side: sideThatMoved,
+ reason: '相同将军局面循环三次（长将）',
+ winner: opp
+ };
+}
+
+// 检测长捉：同一方连续3次走棋都威胁同一对方棋子
+function checkPerpetualChase(sideThatMoved) {
+ if (positionHistory.length < 3) return null;
+ const lastEntry = positionHistory[positionHistory.length - 1];
+ if (!lastEntry.threatenedPos) return null;
+ const targetPos = lastEntry.threatenedPos;
+ let chaseCount = 0;
+ for (let i = positionHistory.length - 1; i >= 0; i--) {
+ const entry = positionHistory[i];
+ if (entry.side !== sideThatMoved) continue;
+ if (entry.threatenedPos !== targetPos) break;
+ chaseCount++;
+ }
+ if (chaseCount < 3) return null;
+ // 例外：undo最后一步，检查是否所有合法走法都捉同一子
+ const le = positionHistory[positionHistory.length - 1];
+ board[le.fr][le.fc] = le.piece;
+ board[le.tr][le.tc] = le.captured;
+ const allChase = allMovesChaseSamePiece(board, sideThatMoved, targetPos);
+ board[le.tr][le.tc] = le.piece;
+ board[le.fr][le.fc] = EMPTY;
+ if (allChase) return null;
+ return {
+ type: 'perpetual_chase',
+ side: sideThatMoved,
+ reason: '连续捉同一棋子三次以上（长捉）',
+ winner: enemy(sideThatMoved)
+ };
+}
+
+// 汇总检测所有违规（长将单独处理，不在此判负）
+function checkPerpetualViolations() {
+ const sideThatMoved = enemy(currentSide); // 刚走完棋的一方
+ return checkPerpetualChase(sideThatMoved)
+ || checkPositionRepetition(sideThatMoved);
+}
+
+// 播种初始局面到 positionHistory
+function seedPositionHistory(b, side) {
+ return {
+ hash: boardHash(b, side),
+ side: null,
+ opponentInCheck: false,
+ threatenedPos: null,
+ fr: -1, fc: -1, tr: -1, tc: -1,
+ piece: 0, captured: 0
+ };
+}
+
+function isChecked(b, side) {
+ const k = findKing(b, side);
+ if (!k) return true;
+ const kr = k[0], kc = k[1];
+ const e = enemy(side);
+
+ // 1) 检查敌方将（只可能在九宫相邻位置）
+ const ek = findKing(b, e);
+ if (ek && Math.abs(ek[0]-kr) + Math.abs(ek[1]-kc) === 1) return true;
+
+ // 2) 检查敌方士 — 士不能攻击，跳过
+
+ // 3) 检查敌方马（8个可能的攻击位置）
+ const knightChecks = [[kr-2,kc-1,kr-1,kc-1],[kr-2,kc+1,kr-1,kc+1],[kr+2,kc-1,kr+1,kc-1],[kr+2,kc+1,kr+1,kc+1],
+ [kr-1,kc-2,kr-1,kc-1],[kr-1,kc+2,kr-1,kc+1],[kr+1,kc-2,kr+1,kc-1],[kr+1,kc+2,kr+1,kc+1]];
+ for (const [tr,tc,lr,lc] of knightChecks) {
+ if (inBoard(tr,tc) && b[tr][tc]===(e|KNIGHT) && b[lr][lc]===EMPTY) return true;
+ }
+
+ // 4) 检查敌方車/炮（沿四个方向扫描）
+ for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+ // 检查車：第一个碰到的敌子如果是車则为将军
+ for (let r=kr+dr, c=kc+dc; inBoard(r,c); r+=dr, c+=dc) {
+ const p = b[r][c];
+ if (p === EMPTY) continue;
+ if (color(p) === e && type(p) === ROOK) return true;
+ break; // 碰到的第一个子（无论敌友）挡住了車的攻击线
+ }
+ // 检查炮：中间恰好隔一个子（炮架），然后碰到的第一个敌子如果是炮则为将军
+ let cnt = 0;
+ for (let r=kr+dr, c=kc+dc; inBoard(r,c); r+=dr, c+=dc) {
+ const p = b[r][c];
+ if (p !== EMPTY) {
+ if (color(p) === e && type(p) === CANNON && cnt === 1) return true;
+ cnt++;
+ if (cnt >= 2) break; // 中间超过1子，炮无法攻击
+ }
+ }
+ }
+
+ // 5) 检查敌方兵（1-3个可能位置）
+ if (e === RED) {
+ // 红兵向上攻击黑将（黑将在上方，红兵在下方，红兵前进是向上即减少行号）
+ if (inBoard(kr+1,kc) && b[kr+1][kc]===(RED|PAWN)) return true; // 红兵在黑将下方
+ if (kr <= 4) { // 黑将在红方半场
+ if (inBoard(kr,kc-1) && b[kr][kc-1]===(RED|PAWN)) return true;
+ if (inBoard(kr,kc+1) && b[kr][kc+1]===(RED|PAWN)) return true;
+ }
+ } else {
+ if (inBoard(kr-1,kc) && b[kr-1][kc]===(BLACK|PAWN)) return true;
+ if (kr >= 5) {
+ if (inBoard(kr,kc-1) && b[kr][kc-1]===(BLACK|PAWN)) return true;
+ if (inBoard(kr,kc+1) && b[kr][kc+1]===(BLACK|PAWN)) return true;
+ }
+ }
+
+ return false;
+}
+
+function kingsFaceToFace(b) {
+ const rk = findKing(b, RED), bk = findKing(b, BLACK);
+ if (!rk || !bk || rk[1] !== bk[1]) return false;
+ return clearPath(b, rk[0], rk[1], bk[0], bk[1]);
+}
+
+// 高效着法合法性检查（使用do/undo避免克隆）
+function tryMove(b, fr, fc, tr, tc) {
+ if (!canMove(b, fr, fc, tr, tc)) return false;
+ // 直接在棋盘上做移动
+ const piece = b[fr][fc], captured = b[tr][tc];
+ b[tr][tc] = piece; b[fr][fc] = EMPTY;
+ // 检查将帅对面
+ let ok = !kingsFaceToFace(b);
+ // 检查己方是否被将
+ if (ok) ok = !isChecked(b, color(piece));
+ // 还原
+ b[fr][fc] = piece; b[tr][tc] = captured;
+ return ok;
+}
+
+// 为目标方格生成器
+function rookTargets(b, fr, fc) {
+ const t = [];
+ // 四个方向
+ for (let c = fc+1; c <= 8; c++) { t.push([fr,c]); if (b[fr][c]) break; }
+ for (let c = fc-1; c >= 0; c--) { t.push([fr,c]); if (b[fr][c]) break; }
+ for (let r = fr+1; r <= 9; r++) { t.push([r,fc]); if (b[r][fc]) break; }
+ for (let r = fr-1; r >= 0; r--) { t.push([r,fc]); if (b[r][fc]) break; }
+ return t;
+}
+
+function cannonTargets(b, fr, fc) {
+ const t = [];
+ // 移动（无障碍）
+ for (let c = fc+1; c <= 8; c++) { if (b[fr][c]) break; t.push([fr,c]); }
+ for (let c = fc-1; c >= 0; c--) { if (b[fr][c]) break; t.push([fr,c]); }
+ for (let r = fr+1; r <= 9; r++) { if (b[r][fc]) break; t.push([r,fc]); }
+ for (let r = fr-1; r >= 0; r--) { if (b[r][fc]) break; t.push([r,fc]); }
+ // 吃子（隔一子）
+ for (let c = fc+1, mt=false; c <= 8; c++) { if (b[fr][c]) { if (mt) { t.push([fr,c]); break; } mt=true; } }
+ for (let c = fc-1, mt=false; c >= 0; c--) { if (b[fr][c]) { if (mt) { t.push([fr,c]); break; } mt=true; } }
+ for (let r = fr+1, mt=false; r <= 9; r++) { if (b[r][fc]) { if (mt) { t.push([r,fc]); break; } mt=true; } }
+ for (let r = fr-1, mt=false; r >= 0; r--) { if (b[r][fc]) { if (mt) { t.push([r,fc]); break; } mt=true; } }
+ return t;
+}
+
+function pawnTargets(b, fr, fc, pc) {
+ const t = [];
+ if (pc === RED) {
+ if (fr > 0) t.push([fr-1, fc]); // 前进
+ if (fr <= 4) { // 过河后可横走
+ if (fc > 0) t.push([fr, fc-1]);
+ if (fc < 8) t.push([fr, fc+1]);
+ }
+ } else {
+ if (fr < 9) t.push([fr+1, fc]);
+ if (fr >= 5) {
+ if (fc > 0) t.push([fr, fc-1]);
+ if (fc < 8) t.push([fr, fc+1]);
+ }
+ }
+ return t;
+}
+
+// 高效着法生成
+function genMoves(b, side) {
+ const moves = [];
+ for (let r = 0; r < 10; r++) {
+ for (let c = 0; c < 9; c++) {
+ const p = b[r][c];
+ if (p === EMPTY || color(p) !== side) continue;
+ const tp = type(p), pc = color(p);
+ let targets = [];
+
+ switch (tp) {
+ case KING: {
+ const rr1=pc===RED?7:0, rr2=pc===RED?9:2, cc1=3, cc2=5;
+ [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(([tr,tc]) => {
+ if (inBoard(tr,tc) && tr>=rr1&&tr<=rr2&&tc>=cc1&&tc<=cc2) targets.push([tr,tc]);
+ });
+ break;
+ }
+ case ADVISOR: {
+ const rr1=pc===RED?7:0, rr2=pc===RED?9:2, cc1=3, cc2=5;
+ [[r-1,c-1],[r-1,c+1],[r+1,c-1],[r+1,c+1]].forEach(([tr,tc]) => {
+ if (inBoard(tr,tc) && tr>=rr1&&tr<=rr2&&tc>=cc1&&tc<=cc2) targets.push([tr,tc]);
+ });
+ break;
+ }
+ case ELEPHANT: {
+ const crosses = [[r-1,c-1],[r-1,c+1],[r+1,c-1],[r+1,c+1]];
+ const ends = [[r-2,c-2],[r-2,c+2],[r+2,c-2],[r+2,c+2]];
+ for (let i=0;i<4;i++) {
+ const [er,ec]=ends[i], [cr,cc]=crosses[i];
+ if (!inBoard(er,ec)) continue;
+ if (pc===RED && er<5) continue;
+ if (pc===BLACK && er>4) continue;
+ if (b[cr][cc]!==EMPTY) continue;
+ targets.push([er,ec]);
+ }
+ break;
+ }
+ case KNIGHT: {
+ const legs = [[r-1,c, r-2,c-1],[r-1,c, r-2,c+1],[r+1,c, r+2,c-1],[r+1,c, r+2,c+1],
+ [r,c-1, r-1,c-2],[r,c-1, r+1,c-2],[r,c+1, r-1,c+2],[r,c+1, r+1,c+2]];
+ for (const [lr,lc,er,ec] of legs) {
+ if (inBoard(er,ec) && b[lr][lc]===EMPTY) targets.push([er,ec]);
+ }
+ break;
+ }
+ case ROOK: targets = rookTargets(b, r, c); break;
+ case CANNON: targets = cannonTargets(b, r, c); break;
+ case PAWN: targets = pawnTargets(b, r, c, pc); break;
+ }
+
+ for (const [tr, tc] of targets) {
+ const tgt = b[tr][tc];
+ if (tgt !== EMPTY && color(tgt) === side) continue;
+ if (tryMove(b, r, c, tr, tc)) {
+ moves.push({fr:r, fc:c, tr, tc, piece:p, captured:tgt});
+ }
+ }
+ }
+ }
+ return moves;
+}
+
+function isCheckmate(b, side) {
+ return genMoves(b, side).length === 0;
+}
+
+// 绝杀名称识别
+function getCheckmateName(b, winner) {
+ const loser = enemy(winner);
+ const king = findKing(b, loser);
+ if (!king) return '绝杀';
+ const kr = king[0], kc = king[1];
+
+ // 统计攻方棋子
+ const atk = [];
+ for (let r = 0; r < 10; r++)
+ for (let c = 0; c < 9; c++) {
+ const p = b[r][c];
+ if (p && color(p) === winner && canMove(b, r, c, kr, kc))
+ atk.push({r, c, type: type(p), piece: p});
+ }
+
+ const rk = atk.filter(a => a.type === ROOK);
+ const cn = atk.filter(a => a.type === CANNON);
+ const kn = atk.filter(a => a.type === KNIGHT);
+ const pn = atk.filter(a => a.type === PAWN);
+ const numAtk = atk.length;
+ const hasRK = rk.length > 0, hasCN = cn.length > 0, hasKN = kn.length > 0, hasPN = pn.length > 0;
+
+ // 闷宫杀：将无路可逃 + 炮/車远距离将
+ if (hasCN && genMoves(b, loser).length === 0) {
+ const cannonAtk = cn[0];
+ // 炮将在同一直线上，中间隔一子
+ if (cannonAtk.r === kr || cannonAtk.c === kc) return '闷宫杀';
+ }
+
+ // 双車杀
+ if (rk.length >= 2) return '双車杀';
+
+ // 重炮杀：双炮在同一直线
+ if (cn.length >= 2) {
+ for (let i = 0; i < cn.length; i++)
+ for (let j = i + 1; j < cn.length; j++)
+ if (cn[i].r === cn[j].r || cn[i].c === cn[j].c) return '重炮杀';
+ }
+
+ // 天地炮：一炮在底线一炮在对方半场
+ if (cn.length >= 2) {
+ const r2 = winner === RED ? [0,4] : [5,9];
+ const top = cn.some(c => c.r <= r2[0]), bot = cn.some(c => c.r >= r2[1]);
+ if (top && bot) return '天地炮';
+ }
+
+ // 马后炮：马+炮组合，炮在马后将军
+ if (hasKN && hasCN) return '马后炮';
+
+ // 钓鱼马：单马在对方九宫附近将死
+ if (hasKN && kn.length === 1 && !hasRK && !hasCN && !hasPN) {
+ const k = kn[0];
+ if (Math.abs(k.r - kr) <= 2 && Math.abs(k.c - kc) <= 2) return '钓鱼马';
+ }
+
+ // 卧槽马：马在(±2,±1)位置将军
+ if (hasKN) {
+ for (const k of kn)
+ if (Math.abs(k.r - kr) === 2 && Math.abs(k.c - kc) === 1) return '卧槽马';
+ }
+
+ // 挂角马：马在九宫对角位置
+ if (hasKN) {
+ for (const k of kn)
+ if (Math.abs(k.r - kr) === 1 && Math.abs(k.c - kc) === 1) return '挂角马';
+ }
+
+ // 双马饮泉
+ if (kn.length >= 2) return '双马饮泉';
+
+ // 铁门栓：車将在同列，对方士象堵路
+ if (hasRK && rk.length === 1 && rk[0].c === kc) {
+ const kingMoves = genMoves(b, loser).filter(m => type(m.piece) === KING);
+ // 将只有很少的逃生格（被己方棋子堵住）
+ const blocked = [];
+ [[kr-1,kc],[kr+1,kc],[kr,kc-1],[kr,kc+1]].forEach(([r,c]) => {
+ if (inBoard(r,c)) { const p = b[r][c]; if (p && color(p) === loser) blocked.push([r,c]); }
+ });
+ if (blocked.length >= 2) return '铁门栓';
+ }
+
+ // 大刀剜心：車吃中士/中相将死
+ if (hasRK && rk.length === 1 && kr >= 7 && winner === RED) return '大刀剜心';
+ if (hasRK && rk.length === 1 && kr <= 2 && winner === BLACK) return '大刀剜心';
+
+ // 列马车：車+马组合
+ if (hasRK && hasKN) return '列马车';
+
+ // 车兵杀
+ if (hasRK && hasPN) return '车兵杀';
+
+ // 双兵杀
+ if (pn.length >= 2) return '双兵杀';
+
+ // 送佛归殿：兵/卒逼将到底线
+ if (hasPN && (kr === 0 || kr === 9)) return '送佛归殿';
+
+ return '绝杀';
+}
+
+// ==================== AI ====================
+const PIECE_VAL = {};
+PIECE_VAL[KING]=10000; PIECE_VAL[ROOK]=900; PIECE_VAL[CANNON]=450;
+PIECE_VAL[KNIGHT]=400; PIECE_VAL[ELEPHANT]=200; PIECE_VAL[ADVISOR]=200; PIECE_VAL[PAWN]=100;
+const AVATARS = ['🐉','🐲','🦁','🐯','🐻','🐼','🐨','🐰','🦊','🐶','🐱','🐴','🦄','🐮','🐷','🐸','🐵','🐔','🐧','🦆','🦅','🦉','🦇','🐺','🐗','🦋','🐢','🐍','🦖','🐙','🦑','🐠','🐬','🐳','🦈','🦀','🐡','🦐','🦎','🐊'];
+
+// ==================== 开局库 ====================
+// 红方开局分支 key: 已走步数的棋盘hash简化值
+const OPENING_BOOK = {
+ // 红方第一步
+ 'R0': [
+ { fr:7,fc:1, tr:7,fc:4, name:'当头炮' }, // 炮二平五
+ { fr:7,fc:7, tr:7,fc:4, name:'当头炮' }, // 炮八平五
+ { fr:9,fc:1, tr:7,fc:2, name:'起马局' }, // 马二进三
+ { fr:9,fc:7, tr:7,fc:6, name:'起马局' }, // 马八进七
+ { fr:9,fc:2, tr:7,fc:4, name:'飞相局' }, // 相三进五
+ { fr:9,fc:6, tr:7,fc:4, name:'飞相局' },
+ { fr:6,fc:4, tr:5,fc:4, name:'进中兵' },
+ { fr:6,fc:2, tr:5,fc:2, name:'仙人指路' },
+ { fr:6,fc:6, tr:5,fc:6, name:'仙人指路' },
+ ],
+ // 黑方对中炮的应着
+ 'B1_中炮': [
+ { fr:2,fc:1, tr:2,fc:4, name:'顺炮' },
+ { fr:2,fc:7, tr:2,fc:4, name:'顺炮' },
+ { fr:0,fc:1, tr:2,fc:2, name:'屏风马' },
+ { fr:0,fc:7, tr:2,fc:6, name:'屏风马' },
+ { fr:3,fc:4, tr:4,fc:4, name:'进中卒' },
+ { fr:2,fc:1, tr:7,fc:1, name:'过河炮' },
+ ],
+ // 黑方对飞相局的应着
+ 'B1_飞相': [
+ { fr:2,fc:1, tr:2,fc:4, name:'左中炮' },
+ { fr:2,fc:7, tr:2,fc:4, name:'右中炮' },
+ { fr:0,fc:1, tr:2,fc:2, name:'进马' },
+ { fr:3,fc:4, tr:4,fc:4, name:'进中卒' },
+ ],
+ // 黑方对起马局的应着
+ 'B1_起马': [
+ { fr:2,fc:1, tr:2,fc:4, name:'中炮' },
+ { fr:0,fc:7, tr:2,fc:6, name:'对马' },
+ { fr:3,fc:2, tr:4,fc:2, name:'进卒' },
+ ],
+ // 黑方对仙人指路的应着
+ 'B1_仙人指路': [
+ { fr:2,fc:1, tr:2,fc:4, name:'中炮' },
+ { fr:0,fc:1, tr:2,fc:2, name:'进马' },
+ { fr:3,fc:2, tr:4,fc:2, name:'对兵' },
+ { fr:3,fc:6, tr:4,fc:6, name:'对兵' },
+ ],
+ // 红方第二步（中炮后）
+ 'R2_中炮': [
+ { fr:9,fc:1, tr:7,fc:2, name:'跳马' },
+ { fr:9,fc:7, tr:7,fc:6, name:'跳马' },
+ { fr:9,fc:0, tr:8,fc:0, name:'出车' },
+ { fr:9,fc:8, tr:8,fc:8, name:'出车' },
+ ],
+ // 红方第二步（起马后）
+ 'R2_起马': [
+ { fr:7,fc:1, tr:7,fc:4, name:'架中炮' },
+ { fr:9,fc:7, tr:7,fc:6, name:'双马' },
+ { fr:9,fc:0, tr:8,fc:0, name:'出车' },
+ ],
+ // 通用：出车/跳马/巡河（中局过渡）
+ 'GENERAL': [
+ { fr:9,fc:0, tr:8,fc:0, name:'出车' },
+ { fr:9,fc:8, tr:8,fc:8, name:'出车' },
+ { fr:9,fc:1, tr:7,fc:2, name:'跳马' },
+ { fr:9,fc:7, tr:7,fc:6, name:'跳马' },
+ { fr:9,fc:0, tr:6,fc:0, name:'过河车' },
+ { fr:7,fc:1, tr:3,fc:7, name:'炮过河' },
+ ],
+};
+
+// 从开局库查找走法，返回 null 表示库中无匹配
+function lookupOpening(side, moveCount, lastMoveName) {
+ if (moveCount > 8) return null; // 只覆盖前8步
+ let key;
+ if (side === RED) {
+ if (moveCount === 0) key = 'R0';
+ else if (moveCount === 2 && lastMoveName) key = 'R2_' + lastMoveName;
+ else key = 'GENERAL';
+ } else {
+ if (moveCount === 1 && lastMoveName) key = 'B1_' + lastMoveName;
+ else key = 'GENERAL';
+ }
+ const book = OPENING_BOOK[key];
+ if (!book) return null;
+ // 随机选一个（开局多样性）
+ return book[Math.floor(Math.random() * book.length)];
+}
+
+const POS_BONUS = {
+ [PAWN]: [[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[5,10,10,15,15,10,10,5,0],[10,20,25,30,30,25,20,10,0],[20,35,50,55,55,50,35,20,0],[30,50,70,75,75,70,50,30,0],[50,70,90,95,95,90,70,50,0],[100,120,120,120,120,120,120,100,0]],
+ [KNIGHT]: [[0,0,0,0,0,0,0,0,0],[0,0,10,10,10,10,10,0,0],[0,10,15,20,20,20,15,10,0],[0,10,20,25,30,25,20,10,0],[0,10,20,30,35,30,20,10,0],[0,10,20,25,30,25,20,10,0],[0,10,15,20,20,20,15,10,0],[0,0,5,10,10,10,5,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],
+ [CANNON]: [[0,0,5,10,10,10,5,0,0],[0,5,10,15,20,15,10,5,0],[0,10,20,25,30,25,20,10,0],[0,10,20,30,35,30,20,10,0],[0,10,20,35,40,35,20,10,0],[0,10,20,30,35,30,20,10,0],[0,10,20,25,30,25,20,10,0],[0,5,10,15,20,15,10,5,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],
+ [ROOK]: [[0,0,0,5,10,5,0,0,0],[5,10,10,15,20,15,10,10,5],[10,20,25,30,35,30,25,20,10],[10,20,30,40,45,40,30,20,10],[15,25,35,50,55,50,35,25,15],[15,30,40,55,60,55,40,30,15],[15,25,35,50,55,50,35,25,15],[10,15,25,35,40,35,25,15,10],[5,10,15,20,25,20,15,10,5],[0,0,5,10,15,10,5,0,0]],
+ [ELEPHANT]: [[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,10,0,10,0,0,0],[0,0,10,0,20,0,10,0,0],[0,0,0,10,0,10,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0]],
+ [ADVISOR]: [[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,5,10,5,0,0,0],[0,0,0,10,15,10,0,0,0],[0,0,0,0,5,0,0,0,0]],
+ [KING]: [[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,5,5,5,0,0,0],[0,0,0,5,10,5,0,0,0],[0,0,0,5,10,5,0,0,0]],
+};
+
+function posBonus(p, r, c) {
+ const tbl = POS_BONUS[type(p)];
+ if (!tbl) return 0;
+ return color(p) === RED ? tbl[r][c] : tbl[9-r][8-c];
+}
+
+function evaluate(b) {
+ let s = 0;
+ for (let r = 0; r < 10; r++)
+ for (let c = 0; c < 9; c++) {
+ const p = b[r][c];
+ if (!p) continue;
+ const v = PIECE_VAL[type(p)] + posBonus(p, r, c);
+ s += color(p) === RED ? v : -v;
+ }
+ return s;
+}
+
+function sortMoves(ml) {
+ // MVV-LVA: 优先吃大子
+ ml.sort((a,b) => {
+ let sa = a.captured ? PIECE_VAL[type(a.captured)] * 10 - PIECE_VAL[type(a.piece)] : 0;
+ let sb = b.captured ? PIECE_VAL[type(b.captured)] * 10 - PIECE_VAL[type(b.piece)] : 0;
+ return sb - sa;
+ });
+}
+
+// do/undo 模式 — 直接在棋盘上操作
+function doMoveOnBoard(b, fr, fc, tr, tc) {
+ const cap = b[tr][tc];
+ b[tr][tc] = b[fr][fc]; b[fr][fc] = EMPTY;
+ return cap;
+}
+function undoMoveOnBoard(b, fr, fc, tr, tc, cap) {
+ b[fr][fc] = b[tr][tc]; b[tr][tc] = cap;
+}
+
+// Negamax + Alpha-Beta（评估从当前side视角，正=有利）
+// 使用全局计时器避免思考过久
+let aiDeadline = 0;
+function minimax(b, depth, alpha, beta, side) {
+ // 超时直接返回评估值
+ if (Date.now() > aiDeadline) return side === RED ? evaluate(b) : -evaluate(b);
+ if (depth === 0) {
+ const raw = evaluate(b);
+ return side === RED ? raw : -raw;
+ }
+ const moves = genMoves(b, side);
+ if (moves.length === 0) return -99999 + (4 - depth);
+
+ // 只对顶层排序以加速剪枝
+ sortMoves(moves);
+
+ // 限制分支因子：只搜索前 N 个最佳着法
+ const maxBranch = depth >= 3 ? 15 : 30;
+ const searchMoves = moves.slice(0, maxBranch);
+
+ let best = -Infinity;
+ for (const m of searchMoves) {
+ const cap = doMoveOnBoard(b, m.fr, m.fc, m.tr, m.tc);
+ const score = -minimax(b, depth - 1, -beta, -alpha, enemy(side));
+ undoMoveOnBoard(b, m.fr, m.fc, m.tr, m.tc, cap);
+ if (score > best) best = score;
+ if (score > alpha) alpha = score;
+ if (alpha >= beta) break;
+ }
+ return best;
+}
+
+// 开局名称追踪（用于开局库查分支）
+let aiOpeningName = null;
+
+function aiMove(b, side, level, bannedMove) {
+ const maxDepth = level === 1 ? 2 : level === 2 ? 3 : 4;
+ const timeLimit = level === 1 ? 800 : level === 2 ? 2000 : 5000;
+
+ let moves = genMoves(b, side);
+ if (!moves.length) return null;
+
+ // 排除因长将被撤销的着法
+ if (bannedMove) {
+ moves = moves.filter(m => !(m.fr === bannedMove.fr && m.fc === bannedMove.fc && m.tr === bannedMove.tr && m.tc === bannedMove.tc));
+ if (!moves.length) return null;
+ }
+
+ // ===== 改进1: 开局库 =====
+ const moveCount = history.length;
+ const bookEntry = lookupOpening(side, moveCount, aiOpeningName);
+ if (bookEntry) {
+ // 在合法走法中找匹配开局库的走法
+ for (const m of moves) {
+ if (m.fr === bookEntry.fr && m.fc === bookEntry.fc && m.tr === bookEntry.tr && m.tc === bookEntry.tc) {
+ aiOpeningName = bookEntry.name; // 追踪开局名称，供下一步查分支
+ return m;
+ }
+ }
+ // 开局库走法不合法（棋子被挡等），回退到搜索
+ }
+
+ sortMoves(moves);
+
+ // 顶层候选
+ const candidates = moves.slice(0, 20);
+ aiDeadline = Date.now() + timeLimit;
+
+ // ===== 改进2: 评分 + 温度采样 =====
+ const scored = [];
+ for (const m of candidates) {
+ if (Date.now() > aiDeadline) break;
+ const cap = doMoveOnBoard(b, m.fr, m.fc, m.tr, m.tc);
+ const s = -minimax(b, maxDepth - 1, -Infinity, Infinity, enemy(side));
+ undoMoveOnBoard(b, m.fr, m.fc, m.tr, m.tc, cap);
+ scored.push({ move: m, score: s });
+ }
+
+ if (!scored.length) return candidates[0]; // 超时兜底
+
+ // 按评分降序
+ scored.sort((a, b) => b.score - a.score);
+
+ // 温度配置
+ const tempConfig = {
+ 1: { topN: 8, temperature: 3.0 },
+ 2: { topN: 5, temperature: 1.5 },
+ 3: { topN: 3, temperature: 0.5 },
+ }[level];
+
+ const pool = scored.slice(0, Math.min(tempConfig.topN, scored.length));
+
+ // Softmax 概率采样
+ const tau = tempConfig.temperature * 100; // 缩放因子
+ const maxScore = pool[0].score;
+ const probs = pool.map(s => Math.exp((s.score - maxScore) / tau));
+ const total = probs.reduce((a, b) => a + b, 0);
+ const rand = Math.random() * total;
+ let cum = 0;
+ for (let i = 0; i < pool.length; i++) {
+ cum += probs[i];
+ if (rand <= cum) return pool[i].move;
+ }
+ return pool[pool.length - 1].move; // 兜底
+}
+
+// ==================== 音效系统 — 天天象棋风格简洁木棋声 ====================
+let audioCtx = null;
+
+function ac() {
+ if (!audioCtx) {
+ audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+ }
+ return audioCtx;
+}
+
+// 木质撞击声 — 模拟木棋落子/吃子的"啪嗒"声
+// freq: 起始频率, vol: 音量, dur: 持续时间, noiseVol: 木质纹理噪声量
+function woodClick(freq, vol, dur, noiseVol) {
+ const ctx = ac();
+ const now = ctx.currentTime;
+ const dest = ctx.destination;
+
+ // 1. 主体：三角波快速频率下降，模拟木质共鸣
+ const osc = ctx.createOscillator();
+ osc.type = 'triangle';
+ osc.frequency.setValueAtTime(freq, now);
+ osc.frequency.exponentialRampToValueAtTime(freq * 0.2, now + dur);
+ const gain = ctx.createGain();
+ gain.gain.setValueAtTime(vol, now);
+ gain.gain.exponentialRampToValueAtTime(0.001, now + dur * 1.1);
+ osc.connect(gain);
+ gain.connect(dest);
+ osc.start(now); osc.stop(now + dur + 0.1);
+
+ // 2. 极短噪声层 — 模拟木材纹理（类似木块碰撞的"沙沙"质感）
+ if (noiseVol > 0) {
+ const noiseLen = Math.floor(ctx.sampleRate * dur * 0.6);
+ const buf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+ const data = buf.getChannelData(0);
+ for (let i = 0; i < noiseLen; i++) {
+ data[i] = (Math.random() * 2 - 1) * Math.exp(-i / noiseLen * 5) * noiseVol;
+ }
+ const src = ctx.createBufferSource();
+ src.buffer = buf;
+ const bp = ctx.createBiquadFilter();
+ bp.type = 'bandpass';
+ bp.frequency.value = freq * 1.8;
+ bp.Q.value = 0.8;
+ src.connect(bp);
+ bp.connect(dest);
+ src.start(now);
+ }
+}
+
+// 叮声 — 短促清脆的提示音（将军用）
+function chime(freq, vol, dur) {
+ const ctx = ac();
+ const now = ctx.currentTime;
+ const dest = ctx.destination;
+
+ const osc = ctx.createOscillator();
+ osc.type = 'sine';
+ osc.frequency.setValueAtTime(freq, now);
+ const gain = ctx.createGain();
+ gain.gain.setValueAtTime(0, now);
+ gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+ gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+ osc.connect(gain);
+ gain.connect(dest);
+ osc.start(now); osc.stop(now + dur + 0.1);
+}
+
+// 基础音效（选子点击用）
+function sfx(freq, type, vol, dur) {
+ const ctx = ac();
+ const now = ctx.currentTime;
+ const o = ctx.createOscillator();
+ const g = ctx.createGain();
+ o.type = type;
+ o.frequency.setValueAtTime(freq, now);
+ g.gain.setValueAtTime(vol, now);
+ g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+ o.connect(g);
+ g.connect(ctx.destination);
+ o.start(now); o.stop(now + dur + 0.1);
+}
+
+// ==================== 游戏事件音效 ====================
+
+// 选子：轻"嗒"一声
+function playSelect() {
+ sfx(2200, 'sine', 0.08, 0.03);
+}
+
+// 走子：干净木棋落子声"啪"
+function playMove() {
+ woodClick(550, 0.18, 0.09, 0.06);
+}
+
+// 吃子：加重的木棋碰撞声"啪嗒"
+function playCapture() {
+ woodClick(380, 0.28, 0.12, 0.14);
+ speak('吃子');
+}
+
+// 将军：两声短促提示"叮——叮"（渐强）
+function playCheck() {
+ chime(1600, 0.16, 0.18);
+ setTimeout(() => chime(2000, 0.2, 0.2), 150);
+ speak('将军');
+}
+
+// 绝杀：三声渐强锣声 + 语音
+function playMate(name) {
+ try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch(e) {}
+
+ const ctx = ac();
+ const now = ctx.currentTime;
+ const dest = ctx.destination;
+
+ // 三声渐强的锣/钟声（类似天天象棋的胜利提示）
+ const notes = [880, 1100, 1320];
+ notes.forEach((freq, i) => {
+ const t = now + i * 0.2;
+ // 每声锣：三角波+正弦叠加，快速衰减
+ const osc1 = ctx.createOscillator();
+ osc1.type = 'triangle';
+ osc1.frequency.setValueAtTime(freq, t);
+ const gain1 = ctx.createGain();
+ gain1.gain.setValueAtTime(0, t);
+ gain1.gain.linearRampToValueAtTime(0.22, t + 0.015);
+ gain1.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+ osc1.connect(gain1); gain1.connect(dest);
+ osc1.start(t); osc1.stop(t + 0.5);
+
+ // 泛音层
+ const osc2 = ctx.createOscillator();
+ osc2.type = 'sine';
+ osc2.frequency.setValueAtTime(freq * 1.5, t);
+ const gain2 = ctx.createGain();
+ gain2.gain.setValueAtTime(0, t);
+ gain2.gain.linearRampToValueAtTime(0.1, t + 0.01);
+ gain2.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+ osc2.connect(gain2); gain2.connect(dest);
+ osc2.start(t); osc2.stop(t + 0.5);
+ });
+
+ speak(name + '！绝杀！', 500);
+}
+
+// 语音播报（天天象棋风格低沉浑厚男声）
+function findMaleVoice() {
+ const voices = speechSynthesis.getVoices();
+ if (voices.length === 0) return null;
+
+ // 打印所有中文语音（调试用，F12 控制台查看）
+ const zhVoices = voices.filter(v => v.lang.startsWith('zh'));
+ if (zhVoices.length > 0) {
+ console.log('=== 中文语音列表 ===');
+ zhVoices.forEach(v => console.log(' ', v.lang, '|', v.name, v.default ? '(默认)' : ''));
+ } else {
+ console.log('=== 所有语音（无中文） ===');
+ voices.forEach(v => console.log(' ', v.lang, '|', v.name));
+ }
+
+ // 明确男声关键词
+ const maleKeys = ['Kangkang', 'Tiancheng', 'Tianchang', 'Tianqi',
+ 'Qiangqiang', 'Male', '男', 'Yunfeng', 'Yunxia', 'Zhiyu',
+ 'Yunlong', 'Yunxiang', 'Yunjian', 'Google'];
+ // 明确女声关键词
+ const femaleKeys = ['Huihui', 'Yaoyao', 'Hanhan', 'Tingting',
+ 'Xiaoxiao', 'Xiaoyan', 'Yunyang', 'Meijia', 'Lili', 'Shanshan',
+ 'Female', '女', 'HsiaoChen', 'HanHan'];
+
+ // 第一轮：明确男声关键词
+ for (const v of zhVoices) {
+ if (maleKeys.some(k => v.name.toLowerCase().includes(k.toLowerCase()))) {
+ console.log(' 选中男声:', v.name);
+ return v;
+ }
+ }
+ // 第二轮：排除女声
+ for (const v of zhVoices) {
+ if (!femaleKeys.some(k => v.name.toLowerCase().includes(k.toLowerCase()))) {
+ console.log(' 排除女声后选中:', v.name);
+ return v;
+ }
+ }
+ // 兜底
+ if (zhVoices.length > 0) {
+ console.log(' 仅有女声:', zhVoices[0].name, '→ 将用极低音调兜底');
+ return zhVoices[0];
+ }
+ console.warn(' 无中文语音');
+ return null;
+}
+
+function speak(text, delay) {
+ try {
+ speechSynthesis.cancel();
+ const doSpeak = () => {
+ const u = new SpeechSynthesisUtterance(text);
+ u.lang = 'zh-CN';
+ u.volume = 1.0;
+ const male = findMaleVoice();
+ if (male) {
+ u.voice = male;
+ u.lang = male.lang;
+ // 检查是否为真男声（非女声兜底）
+ const femaleKeys = ['Huihui', 'Yaoyao', 'Hanhan', 'Tingting',
+ 'Xiaoxiao', 'Xiaoyan', 'Yunyang', 'Meijia', 'Lili', 'Shanshan',
+ 'HsiaoChen', 'HanHan', 'Female', '女'];
+ const isFemale = femaleKeys.some(k => male.name.toLowerCase().includes(k.toLowerCase()));
+ u.pitch = isFemale ? 0.3 : 0.7;
+ u.rate = isFemale ? 0.78 : 0.88;
+ } else {
+ u.pitch = 0.3;
+ u.rate = 0.78;
+ }
+ speechSynthesis.speak(u);
+ };
+ if (delay) { setTimeout(doSpeak, delay); } else { doSpeak(); }
+ } catch(e) {}
+}
+
+// 首次交互时解锁音频
+function unlockAudio() {
+ ac();
+ if (audioCtx.state === 'suspended') audioCtx.resume();
+ canvas.removeEventListener('click', unlockAudio);
+ canvas.removeEventListener('touchstart', unlockAudio);
+}
+
+// ==================== 游戏状态 ====================
+let board = initBoard();
+let currentSide = RED;
+let selR = -1, selC = -1;
+let gameMode = 'pvp';
+let playerSide = RED;
+let aiLevel = 2;
+let history = [];
+let positionHistory = []; // 局面历史（用于长将/长捉/重复检测）
+let capRed = [], capBlack = [];
+let gameOver = false;
+let aiThinking = false;
+let aiTimeout = null; // 追踪AI定时器，防止多次点击导致多个AI走棋叠加
+// ==================== 计时器 ====================
+let timerRed = 30; // 红方剩余秒数
+let timerBlack = 30; // 黑方剩余秒数
+let timerLastTick = 0; // 上次计时 tick 时间戳
+let timerPhase0 = true; // 前3步阶段（30秒），之后90秒
+
+// ==================== 联机状态 ====================
+let ws = null; // WebSocket 实例
+let wsStatus = 'disconnected'; // 'disconnected' | 'connecting' | 'connected'
+let onlineRoom = null; // 当前房间号
+let onlineRole = null; // 'host' | 'guest'
+let pendingOnlineMove = null; // 本地走子后待发送的棋步（用于afterMove中发送）
+let authUser = null; // 当前登录用户名
+let authNickname = null; // 当前登录昵称
+let authAvatar = 0; // 当前头像索引
+let authToken = null; // 会话令牌
+let wsReconnectTimer = null; // 自动重连定时器
+let wsIntentionalClose = false; // 是否主动断开（用于区分意外断线）
+let wsServerAddr = ''; // 自定义服务器地址（空=自动检测）
+let serverIPs = []; // 服务器返回的局域网IP列表
+let serverPort = 3456; // 服务器端口
+let opponentNickname = null; // 对手昵称
+let opponentAvatar = 0; // 对手头像
+let opponentStats = null; // 对手资料
+
+// ==================== 木纹材质棋子生成 ====================
+let pieceImages = {};
+const PIECE_SIZE = 256;
+
+// 生成木纹纹理
+function woodGrain(ctx, w, h, baseColor, grainColor, intensity) {
+  // 底色
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, w, h);
+  // 年轮纹理
+  for (let i = 0; i < 60; i++) {
+    const y = (i / 60) * h + (Math.random() - 0.5) * 12;
+    const alpha = 0.03 + Math.random() * intensity;
+    ctx.strokeStyle = grainColor;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 0.5 + Math.random() * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x < w; x += 8) {
+      ctx.lineTo(x, y + Math.sin(x * 0.02 + i) * 4 + (Math.random() - 0.5) * 3);
+    }
+    ctx.stroke();
+  }
+  // 竖纹
+  for (let i = 0; i < 30; i++) {
+    const x = Math.random() * w;
+    ctx.strokeStyle = grainColor;
+    ctx.globalAlpha = 0.02 + Math.random() * intensity * 0.5;
+    ctx.lineWidth = 0.3 + Math.random() * 1.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (Math.random() - 0.5) * 20, h); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// 生成单枚木纹棋子
+function makeWoodPiece(side, type) {
+  const S = PIECE_SIZE;
+  const cv = document.createElement('canvas');
+  cv.width = S; cv.height = S;
+  const ctx = cv.getContext('2d');
+  const cx = S / 2, cy = S / 2, R = S * 0.46;
+
+  // --- 木纹底色 ---
+  if (side === RED) {
+    woodGrain(ctx, S, S, '#c89050', '#7a3a1a', 0.08);
+  } else {
+    woodGrain(ctx, S, S, '#8b6940', '#3a1a08', 0.10);
+  }
+
+  // --- 裁剪为圆形棋子本体 ---
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip();
+
+  // 木纹（圆形区域内再画一层更明显的年轮）
+  if (side === RED) {
+    woodGrain(ctx, S, S, '#d4a060', '#6a2a10', 0.06);
+  } else {
+    woodGrain(ctx, S, S, '#9a7850', '#2a1004', 0.07);
+  }
+
+  // --- 3D 边缘斜角（内阴影 + 高光） ---
+  // 底部暗边
+  const edgeGrad = ctx.createRadialGradient(cx - R * 0.2, cy - R * 0.2, R * 0.85, cx, cy, R);
+  edgeGrad.addColorStop(0, 'rgba(255,255,255,0.12)');
+  edgeGrad.addColorStop(0.7, 'rgba(0,0,0,0)');
+  edgeGrad.addColorStop(0.85, 'rgba(0,0,0,0.25)');
+  edgeGrad.addColorStop(1, 'rgba(0,0,0,0.55)');
+  ctx.fillStyle = edgeGrad;
+  ctx.fillRect(0, 0, S, S);
+
+  // 顶部高光
+  const hlGrad = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.05, cx, cy, R);
+  hlGrad.addColorStop(0, 'rgba(255,255,255,0.35)');
+  hlGrad.addColorStop(0.4, 'rgba(255,255,255,0.05)');
+  hlGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = hlGrad;
+  ctx.fillRect(0, 0, S, S);
+
+  ctx.restore();
+
+  // --- 外圈边框（凹槽效果） ---
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = S * 0.025;
+  ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, R - S * 0.03, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = S * 0.012;
+  ctx.stroke();
+  // 内圈线
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.82, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = S * 0.01;
+  ctx.stroke();
+
+  // --- 棋子文字 ---
+  const char = NAMES[side | type];
+  const fontSize = S * 0.48;
+  ctx.font = `bold ${fontSize}px "KaiTi","STKaiti","楷体","PingFang SC","Microsoft YaHei",serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // 文字阴影（雕刻凹痕）
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillText(char, cx + S * 0.015, cy + S * 0.02);
+  // 文字主体
+  const textColor = side === RED ? '#c83020' : '#e8d8c0';
+  ctx.fillStyle = textColor;
+  ctx.fillText(char, cx, cy);
+
+  // 文字高光（刻痕亮边）
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fillText(char, cx - S * 0.01, cy - S * 0.012);
+
+  return cv;
+}
+
+function loadPieceImages() {
+  const types = [KING, ADVISOR, ELEPHANT, KNIGHT, ROOK, CANNON, PAWN];
+  for (const side of [RED, BLACK]) {
+    for (const t of types) {
+      const cv = makeWoodPiece(side, t);
+      const img = new Image();
+      img.src = cv.toDataURL('image/png');
+      pieceImages[side | t] = img;
+    }
+  }
+  console.log('木纹棋子: 14 枚已生成');
+  return Promise.resolve();
+}
+
+
+// ==================== 开局识别 ====================
+let openingState = { redFirst: null, blackFirst: null, announced: false };
+
+// 识别单步开局名称
+function identifyOpening(fr, fc, tr, tc, piece) {
+ const tp = type(piece);
+ if (tp === CANNON) {
+ if (tc === 4) return { name: '当头炮', detail: '中炮开局，攻势凌厉，千古第一开局' };
+ if (tc === 2 || tc === 6) return { name: '过宫炮', detail: '炮过宫，以逸待劳，柔中带刚' };
+ if (tc === 3 || tc === 5) return { name: '士角炮', detail: '炮置士角，刚柔并济' };
+ return null;
+ }
+ if (tp === KNIGHT) {
+ return { name: '起马局', detail: '屏风马开局，稳中有攻，防守反击' };
+ }
+ if (tp === ELEPHANT) {
+ return { name: '飞相局', detail: '飞相开局，以静制动，后发制人' };
+ }
+ if (tp === PAWN) {
+ if (Math.abs(fr - tr) === 1) {
+ if (fc === 2 || fc === 6) return { name: '仙人指路', detail: '投石问路，试探应手，千变万化' };
+ if (fc === 4) return { name: '进中兵', detail: '挺中兵，急攻中路抢滩头' };
+ if (fc === 0 || fc === 8) return { name: '进边兵', detail: '挺边兵，九尾龟开局' };
+ }
+ return null;
+ }
+ if (tp === ROOK) {
+ if (tr <= 4) return { name: '过河车', detail: '车过河界，先发制人' };
+ if (tr >= 5 && tr <= 5) return { name: '巡河车', detail: '车巡河界，攻守兼备' };
+ return null;
+ }
+ return null;
+}
+
+// 组合开局名称（双方第一步结合）
+function getCombinedOpening(red, black) {
+ if (!red || !black) return null;
+ const rn = red.name, bn = black.name;
+ if (rn === '当头炮' && bn === '当头炮') return '顺炮局';
+ if (rn === '当头炮' && bn === '过宫炮') return '列炮局';
+ if (rn === '当头炮' && bn === '起马局') return '中炮对屏风马';
+ if (rn === '当头炮' && bn === '士角炮') return '中炮对反宫马';
+ if (rn === '仙人指路' && bn === '当头炮') return '仙人指路对中炮';
+ if (rn === '仙人指路' && bn === '起马局') return '仙人指路对屏风马';
+ if (rn === '飞相局' && bn === '当头炮') return '飞相对中炮';
+ if (rn === '飞相局' && bn === '起马局') return '飞相对屏风马';
+ if (rn === '飞相局' && bn === '仙人指路') return '飞相对仙人指路';
+ if (rn === '起马局' && bn === '当头炮') return '起马局对中炮';
+ if (rn === '过宫炮' && bn === '当头炮') return '过宫炮对中炮';
+ if (rn === '过宫炮' && bn === '起马局') return '过宫炮对屏风马';
+ if (rn === '士角炮' && bn === '当头炮') return '士角炮对中炮';
+ return null;
+}
+
+// 动画状态
+let moveFX = null; // {fr, fc, tr, tc, piece, startTime, duration} 走子滑动
+let captureFX = null; // {r, c, startTime, piece} 吃子爆炸
+let checkKingPos = null; // {r, c} 将军脉冲
+let subtitleFX = null; // {text, startTime, duration, color} 屏幕字幕
+let animFrameId = null; // requestAnimationFrame ID
+let moveSafetyTimer = null; // 安全兜底：rAF 暂停时强制清除 moveFX
+
+// ==================== 绘制 ====================
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+
+function layout() {
+ const wrap = canvas.parentElement;
+ const w = wrap.clientWidth, h = wrap.clientHeight;
+ const dpr = window.devicePixelRatio || 1;
+ const newW = w * dpr, newH = h * dpr;
+ // 只在尺寸变化时重置 canvas（重置会清空画布）
+ if (canvas.width !== newW || canvas.height !== newH) {
+ canvas.width = newW; canvas.height = newH;
+ canvas.style.width = w+'px'; canvas.style.height = h+'px';
+ }
+ ctx.setTransform(1,0,0,1,0,0); ctx.scale(dpr, dpr);
+ const pad = 22;
+ return { w, h, pad, bw: w-pad*2, bh: h-pad*2, cw: (w-pad*2)/8, ch: (h-pad*2)/9 };
+}
+
+function draw(now) {
+ const L = layout();
+ const { pad, bw, bh, cw, ch, w, h } = L;
+ const pr = Math.min(cw, ch) * 0.38;
+ // 全画布填充底色，再画棋盘，边缘无透明
+ ctx.fillStyle = '#1a1008';
+ ctx.fillRect(0, 0, w, h);
+ // 棋盘背景
+ try {
+ ctx.fillStyle = '#f0d9a0';
+ ctx.beginPath();
+ try { ctx.roundRect(pad-9, pad-9, bw+18, bh+18, 7); ctx.fill(); }
+ catch(e) { ctx.fillRect(pad-9, pad-9, bw+18, bh+18); }
+ } catch(e) {
+ // roundRect 不支持的旧浏览器降级
+ ctx.fillStyle = '#f0d9a0';
+ ctx.fillRect(pad-9, pad-9, bw+18, bh+18);
+ }
+ // 动画存活标志（try 外声明，关键渲染和动画层共用）
+ let hasMove = false, hasCapture = false, hasSub = false;
+ if (typeof now === 'number') {
+ if (moveFX && (now - moveFX.startTime) >= moveFX.duration) { moveFX = null; clearTimeout(moveSafetyTimer); }
+ if (captureFX && (now - captureFX.startTime) >= 600) captureFX = null;
+ if (subtitleFX && (now - subtitleFX.startTime) >= subtitleFX.duration) subtitleFX = null;
+ }
+ hasMove = moveFX !== null;
+ hasCapture = captureFX !== null;
+ hasSub = subtitleFX !== null;
+ // 计时器 tick
+ // timer now runs via setInterval
+
+ // 翻转棋盘 + 坐标映射 + 棋子绘制（try 外，关键渲染和动画层共用）
+ const flipped = (gameMode === 'pvai' || gameMode === 'online') && playerSide === BLACK;
+ const xy = (r, c) => ({
+ x: pad + (flipped ? 8 - c : c) * cw,
+ y: pad + (flipped ? 9 - r : r) * ch
+ });
+ function drawPieceAt(x, y, piece, alpha, scale) {
+ if (alpha <= 0) return;
+ if (!piece || !NAMES[piece]) return;
+ if (typeof x !== 'number' || typeof y !== 'number' || isNaN(x) || isNaN(y)) return;
+ scale = scale || 1;
+ const r = pr * scale;
+ const img = pieceImages[piece];
+ ctx.save();
+ try {
+ ctx.globalAlpha = alpha;
+ const sz = r * 2;
+ // 裁剪为圆形，去除方框
+ ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.clip();
+ // 绘制木纹棋子
+ ctx.drawImage(img, x - sz/2, y - sz/2, sz, sz);
+ } finally {
+ ctx.restore();
+ }
+ }
+
+ // ===== 关键渲染：棋盘 + 棋子 =====
+ try {
+
+ ctx.strokeStyle = '#5c3d2e'; ctx.lineWidth = 1.2;
+ // 横线
+ for (let r = 0; r <= 9; r++) {
+ const y = pad + r * ch;
+ ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(pad+bw, y); ctx.stroke();
+ }
+ // 竖线
+ for (let c = 0; c <= 8; c++) {
+ const x = pad + c * cw;
+ if (c === 0 || c === 8) {
+ ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, pad+bh); ctx.stroke();
+ } else {
+ ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, pad+4*ch); ctx.stroke();
+ ctx.beginPath(); ctx.moveTo(x, pad+5*ch); ctx.lineTo(x, pad+bh); ctx.stroke();
+ }
+ }
+ // 九宫斜线
+ ctx.lineWidth = 0.8;
+ [[0,2],[7,9]].forEach(([r1,r2]) => {
+ const x1=pad+3*cw, x2=pad+5*cw, y1=pad+r1*ch, y2=pad+r2*ch;
+ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+ ctx.beginPath(); ctx.moveTo(x2,y1); ctx.lineTo(x1,y2); ctx.stroke();
+ });
+
+ // 楚河汉界
+ ctx.fillStyle = '#5c3d2e';
+ ctx.font = `bold ${ch*0.55}px "KaiTi","STKaiti","楷体","PingFang SC","Microsoft YaHei",serif`;
+ ctx.textAlign = 'center';
+ const ry = pad + 4.5*ch;
+ ctx.fillText(flipped ? '汉 界' : '楚 河', pad+cw*1.25, ry+ch*0.2);
+ ctx.fillText(flipped ? '楚 河' : '汉 界', pad+cw*6.75, ry+ch*0.2);
+
+ // 星位
+ ctx.fillStyle = '#5c3d2e';
+ [[2,1],[2,7],[3,0],[3,2],[3,4],[3,6],[3,8],[6,0],[6,2],[6,4],[6,6],[6,8],[7,1],[7,7]].forEach(([r,c]) => {
+ const p = xy(r, c);
+ ctx.beginPath(); ctx.arc(p.x, p.y, cw*0.1, 0, Math.PI*2); ctx.fill();
+ });
+
+ // 可选位置
+ if (selR >= 0 && selC >= 0) {
+ const moves = genMoves(board, currentSide).filter(m => m.fr === selR && m.fc === selC);
+ for (const m of moves) {
+ const p = xy(m.tr, m.tc);
+ if (board[m.tr][m.tc] !== EMPTY) {
+ ctx.fillStyle = 'rgba(244,67,54,0.3)';
+ ctx.beginPath(); ctx.arc(p.x, p.y, pr+4, 0, Math.PI*2); ctx.fill();
+ ctx.strokeStyle = 'rgba(244,67,54,0.6)'; ctx.lineWidth = 3;
+ ctx.beginPath(); ctx.arc(p.x, p.y, pr+4, 0, Math.PI*2); ctx.stroke();
+ } else {
+ ctx.fillStyle = 'rgba(76,175,80,0.4)';
+ ctx.beginPath(); ctx.arc(p.x, p.y, pr*0.35, 0, Math.PI*2); ctx.fill();
+ }
+ }
+ }
+
+ // 选中高亮
+ if (selR >= 0 && selC >= 0) {
+ const p = xy(selR, selC);
+ ctx.strokeStyle = 'rgba(255,215,0,0.5)'; ctx.lineWidth = 2;
+ ctx.beginPath(); ctx.arc(p.x, p.y, pr+2, 0, Math.PI*2); ctx.stroke();
+ }
+
+ // 走子动画中不显示源/目标高亮，避免残留
+
+ // 棋子（动画帧跳过目标格由动画层补，非动画帧全画——杜绝重子也不消失）
+ const isAnim = typeof now === 'number';
+ for (let r = 0; r < 10; r++) {
+ for (let c = 0; c < 9; c++) {
+ if (hasMove && isAnim && r === moveFX.tr && c === moveFX.tc) continue;
+ const piece = board[r][c];
+ if (!piece) continue;
+ const p = xy(r, c);
+ const isSel = !hasMove && selR === r && selC === c;
+ if (isSel) {
+ const bob = typeof now === 'number' ? Math.sin(now / 280) * 0.03 : 0.03;
+ const s = 1.14 + bob;
+ ctx.fillStyle = 'rgba(0,0,0,0.28)';
+ ctx.beginPath(); ctx.arc(p.x + 4, p.y + 5, pr * s, 0, Math.PI * 2); ctx.fill();
+ drawPieceAt(p.x, p.y - 2, piece, 1, s);
+ } else {
+ drawPieceAt(p.x, p.y, piece, 1, 1);
+ }
+ }
+ }
+
+ } catch(e) {
+ console.error('渲染错误:', e);
+ // 兜底绘制：主渲染失败时至少保证棋盘和棋子可见
+ try {
+ // 清空为背景色（不用 roundRect 防二次报错）
+ ctx.fillStyle = '#f0d9a0';
+ ctx.fillRect(pad - 9, pad - 9, bw + 18, bh + 18);
+ // 简化棋盘线
+ ctx.strokeStyle = '#5c3d2e'; ctx.lineWidth = 1;
+ for (let r = 0; r <= 9; r++) {
+ const y = pad + r * ch;
+ ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(pad + bw, y); ctx.stroke();
+ }
+ for (let c = 0; c <= 8; c++) {
+ const x = pad + c * cw;
+ ctx.beginPath(); ctx.moveTo(x, pad); ctx.lineTo(x, pad + bh); ctx.stroke();
+ }
+ // 重绘所有棋子
+ for (let r = 0; r < 10; r++) {
+ for (let c = 0; c < 9; c++) {
+ const piece = board[r][c];
+ if (!piece) continue;
+ const p = xy(r, c);
+ drawPieceAt(p.x, p.y, piece, 1, 1);
+ }
+ }
+ } catch(e2) { console.error('兜底绘制也失败:', e2); }
+ }
+
+ // ===== 动画叠加层（独立保护，出错不影响棋盘） =====
+ if (typeof now === 'number') {
+ ctx.save();
+ ctx.beginPath();
+ try { ctx.roundRect(pad - 9, pad - 9, bw + 18, bh + 18, 7); }
+ catch(e) { ctx.rect(pad - 9, pad - 9, bw + 18, bh + 18); }
+ ctx.clip();
+ try {
+
+ // --- 走子滑动（棋子本体平滑移动 + 残影拖尾 + 落地弹跳 + 冲击粒子） ---
+ if (hasMove) {
+ const t = Math.min(1, (now - moveFX.startTime) / moveFX.duration);
+ const ease = 1 - Math.pow(1 - t, 3);
+ const pFrom = xy(moveFX.fr, moveFX.fc);
+ const pTo = xy(moveFX.tr, moveFX.tc);
+ const cx = pFrom.x + (pTo.x - pFrom.x) * ease;
+ const cy = pFrom.y + (pTo.y - pFrom.y) * ease;
+
+ // 落地弹跳（更大力度）
+ let bounce = 1;
+ if (t > 0.65) { const bt = (t - 0.65) / 0.35; bounce = 1 + Math.sin(bt * Math.PI) * 0.2 * (1 - bt); }
+
+ // 残影已移除，避免边缘残留
+
+ // 棋子本体
+ drawPieceAt(cx, cy, moveFX.piece, 1, bounce);
+
+ // 落地冲击（掷地有声）
+ if (t > 0.65) {
+ const lt = (t - 0.65) / 0.35;
+ if (lt < 1) {
+ // 双层冲击波光环
+ const rr = pr * (0.5 + lt * 1.6);
+ ctx.strokeStyle = `rgba(255, 255, 210, ${(1 - lt) * 0.8})`;
+ ctx.lineWidth = 4 * (1 - lt);
+ ctx.beginPath(); ctx.arc(pTo.x, pTo.y, rr, 0, Math.PI * 2); ctx.stroke();
+ ctx.strokeStyle = `rgba(255, 200, 120, ${(1 - lt) * 0.4})`;
+ ctx.lineWidth = 7 * (1 - lt);
+ ctx.beginPath(); ctx.arc(pTo.x, pTo.y, rr * 1.3, 0, Math.PI * 2); ctx.stroke();
+
+ // 冲击尘粒（从落点向四周溅射）
+ if (lt < 0.7) {
+ for (let i = 0; i < 8; i++) {
+ const angle = (Math.PI * 2 * i) / 8 + lt * 0.5;
+ const dist = lt * pr * 2.0;
+ const dx = pTo.x + Math.cos(angle) * dist;
+ const dy = pTo.y + Math.sin(angle) * dist;
+ ctx.fillStyle = `rgba(180, 150, 120, ${(1 - lt / 0.7) * 0.55})`;
+ ctx.beginPath(); ctx.arc(dx, dy, (1 - lt / 0.7) * 3.5, 0, Math.PI * 2); ctx.fill();
+ }
+ }
+ }
+ }
+ }
+
+ // --- 吃子爆炸特效 ---
+ if (hasCapture) {
+ const t = (now - captureFX.startTime) / 600;
+ const easeOut = 1 - Math.pow(1 - t, 3);
+ const p = xy(captureFX.r, captureFX.c);
+
+ // 中央闪光
+ if (t < 0.25) {
+ const ft = t / 0.25;
+ const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, pr * 2.5 * ft);
+ g.addColorStop(0, `rgba(255, 255, 250, ${(1 - ft) * 0.95})`);
+ g.addColorStop(1, 'rgba(255, 200, 50, 0)');
+ ctx.fillStyle = g;
+ ctx.beginPath(); ctx.arc(p.x, p.y, pr * 2.5 * ft, 0, Math.PI * 2); ctx.fill();
+ }
+
+ // 四角星爆
+ if (t < 0.75) {
+ ctx.save();
+ ctx.translate(p.x, p.y);
+ ctx.rotate(easeOut * 0.7);
+ ctx.fillStyle = `rgba(255, 210, 80, ${(1 - t / 0.75) * 0.7})`;
+ ctx.beginPath();
+ const ss = pr * (0.4 + easeOut * 2.8);
+ for (let i = 0; i < 8; i++) {
+ const a = (Math.PI * 2 * i) / 8;
+ const r = i % 2 === 0 ? ss : ss * 0.35;
+ const sx = Math.cos(a) * r, sy = Math.sin(a) * r;
+ if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+ }
+ ctx.closePath(); ctx.fill();
+ ctx.restore();
+ }
+
+ // 双层冲击波
+ for (let ring = 0; ring < 2; ring++) {
+ const rt = Math.max(0, t - ring * 0.1);
+ if (rt > 0.55) continue;
+ const rp = rt / 0.55;
+ ctx.strokeStyle = `rgba(255, ${180 - ring * 50}, ${20 + ring * 40}, ${(1 - rp) * 0.8})`;
+ ctx.lineWidth = 3.5 - ring * 0.8;
+ ctx.beginPath(); ctx.arc(p.x, p.y, pr * 0.5 + rp * pr * 3.2, 0, Math.PI * 2); ctx.stroke();
+ }
+
+ // 20粒子
+ const cols = ['255, 230, 100', '255, 180, 30', '255, 255, 200', '255, 140, 20', '255, 255, 255'];
+ for (let i = 0; i < 20; i++) {
+ const angle = (Math.PI * 2 * i) / 20 + t * 1.8;
+ const dist = easeOut * pr * 4 * (0.6 + (i % 5) * 0.5);
+ const px = p.x + Math.cos(angle) * dist;
+ const py = p.y + Math.sin(angle) * dist;
+ ctx.fillStyle = `rgba(${cols[i % 5]}, ${(1 - t) * 0.9})`;
+ ctx.beginPath(); ctx.arc(px, py, (1 - t * 0.65) * (2.2 + (i % 3) * 1.6), 0, Math.PI * 2); ctx.fill();
+ }
+ }
+
+ // --- 将军脉冲特效 ---
+ if (checkKingPos) {
+ const p = xy(checkKingPos.r, checkKingPos.c);
+ const pulse = Math.sin(now / 150) * 0.5 + 0.5;
+ const pulseSharp = Math.sin(now / 220) > 0.2 ? 1 : 0.25;
+ const dangerR = pr + 8 + pulse * 16;
+
+ const g = ctx.createRadialGradient(p.x, p.y, pr * 0.4, p.x, p.y, dangerR + 18);
+ g.addColorStop(0, `rgba(255, 0, 0, ${(0.18 + pulse * 0.38) * pulseSharp})`);
+ g.addColorStop(0.5, `rgba(255, 25, 25, ${(0.1 + pulse * 0.2) * pulseSharp})`);
+ g.addColorStop(1, 'rgba(255, 0, 0, 0)');
+ ctx.fillStyle = g;
+ ctx.beginPath(); ctx.arc(p.x, p.y, dangerR + 18, 0, Math.PI * 2); ctx.fill();
+
+ ctx.save();
+ ctx.translate(p.x, p.y);
+ ctx.rotate(now / 1800);
+ ctx.strokeStyle = `rgba(255, 45, 45, ${0.3 + pulse * 0.45})`;
+ ctx.lineWidth = 2.5;
+ ctx.setLineDash([9, 7]);
+ ctx.beginPath(); ctx.arc(0, 0, dangerR, 0, Math.PI * 2); ctx.stroke();
+ ctx.setLineDash([]);
+ ctx.restore();
+
+ for (let i = 0; i < 6; i++) {
+ const riseT = ((now / 1300 + i * 0.17) % 1);
+ const sa = (i * 2.3) % (Math.PI * 2);
+ const px = p.x + Math.cos(sa) * riseT * dangerR * 0.28;
+ const py = p.y - riseT * dangerR * 1.4;
+ ctx.fillStyle = `rgba(255, 55, 55, ${Math.sin(riseT * Math.PI) * 0.55})`;
+ ctx.beginPath(); ctx.arc(px, py, 2.8 * (1 - riseT * 0.5), 0, Math.PI * 2); ctx.fill();
+ }
+ }
+
+ } catch(e) { console.error('动画错误:', e); }
+ try { ctx.restore(); } catch(e) {} // 棋盘裁剪结束，保证无条件恢复
+
+ // --- 屏幕中央字幕 ---
+ if (hasSub) {
+ ctx.save();
+ try {
+ const t = (now - subtitleFX.startTime) / subtitleFX.duration;
+ let s;
+ if (t < 0.12) s = t / 0.12;
+ else if (t < 0.28) s = 1 + 0.5 * (1 - (t - 0.12) / 0.16);
+ else s = 1;
+ const alpha = t < 0.5 ? 1 : 1 - (t - 0.5) / 0.5;
+ ctx.globalAlpha = alpha;
+ ctx.translate(w / 2, h * 0.4);
+ ctx.scale(s, s);
+ const fs = Math.min(w, h) * 0.1;
+ ctx.font = `bold ${fs}px "PingFang SC","Microsoft YaHei","KaiTi",sans-serif`;
+ ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+ ctx.shadowColor = subtitleFX.color;
+ ctx.shadowBlur = fs * 0.6;
+ ctx.fillStyle = subtitleFX.color;
+ ctx.fillText(subtitleFX.text, 0, 0);
+ ctx.shadowBlur = 0;
+ ctx.fillStyle = '#fff';
+ ctx.fillText(subtitleFX.text, 0, 0);
+ ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+ ctx.lineWidth = fs * 0.06;
+ ctx.strokeText(subtitleFX.text, 0, 0);
+ } finally {
+ ctx.restore();
+ }
+ }
+
+ // 动画循环：有效果或选中棋子悬空则继续
+ if (moveFX || captureFX || checkKingPos || subtitleFX || (selR >= 0 && selC >= 0)) {
+ animFrameId = requestAnimationFrame(draw);
+ } else {
+ animFrameId = null;
+ }
+
+ }
+}
+
+// 运行动画循环（外部调用，不传时间戳时仅启动 rAF）
+function startAnimLoop() {
+ if (!animFrameId) animFrameId = requestAnimationFrame(draw);
+}
+
+// 停止所有动画
+function stopAllAnimations() {
+ if (animFrameId) { cancelAnimationFrame(animFrameId); animFrameId = null; }
+ if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; }
+ clearTimeout(moveSafetyTimer);
+ moveFX = null; captureFX = null; checkKingPos = null; subtitleFX = null;
+}
+
+// ==================== 操作 ====================
+function getPos(e) {
+ const rect = canvas.getBoundingClientRect();
+ const { pad, cw, ch } = layout();
+ const flipped = (gameMode === 'pvai' || gameMode === 'online') && playerSide === BLACK;
+ let r = Math.round((e.clientY - rect.top - pad) / ch);
+ let c = Math.round((e.clientX - rect.left - pad) / cw);
+ if (flipped) { r = 9 - r; c = 8 - c; }
+ if (c < 0 || c > 8 || r < 0 || r > 9) return null;
+ return {r, c};
+}
+
+// ==================== 计时器逻辑 ====================
+function resetTimer(side) {
+ const isEarlyPhase = history.length < 3;
+ const secs = isEarlyPhase ? 30 : 90;
+ if (side === RED) timerRed = secs;
+ else timerBlack = secs;
+ timerLastTick = performance.now();
+}
+
+let timerIntervalId = null;
+
+function initTimers() {
+ timerRed = 30;
+ timerBlack = 30;
+ timerPhase0 = true;
+ timerLastTick = Date.now();
+ updatePlayerBars();
+ // 启动定时器（每秒 tick）
+ if (timerIntervalId) clearInterval(timerIntervalId);
+ timerIntervalId = setInterval(() => {
+ if (gameOver || aiThinking || gameMode === 'pvai') return;
+ const now = Date.now();
+ const elapsed = (now - timerLastTick) / 1000;
+ if (elapsed >= 1) {
+ timerLastTick = now;
+ if (currentSide === RED) timerRed = Math.max(0, timerRed - 1);
+ else timerBlack = Math.max(0, timerBlack - 1);
+ updatePlayerBars();
+ checkTimerTimeout();
+ }
+ }, 250);
+}
+
+// tickTimer removed — timer now driven by setInterval in initTimers()
+
+function checkTimerTimeout() {
+ if (gameOver || gameMode === 'pvai') return false;
+ if (timerRed <= 0) {
+ gameOver = true;
+ showToast('红方超时！黑方获胜');
+ const bn = playerSide === BLACK ? (authNickname || authUser || '黑方') : (opponentNickname || '黑方');
+ subtitleFX = {text: bn + ' 获胜！', startTime: performance.now(), duration: 2200, color: '#ffb300'};
+ playMate('超时判负');
+ startAnimLoop();
+ updateUI(); draw(performance.now());
+ if (gameMode === 'online') { const overMsg = { type: 'game_over', reason: 'timeout', winner: BLACK }; if (!sendP2P(overMsg)) sendWS(overMsg); }
+ return true;
+ }
+ if (timerBlack <= 0) {
+ gameOver = true;
+ showToast('黑方超时！红方获胜');
+ const rn = playerSide === RED ? (authNickname || authUser || '红方') : (opponentNickname || '红方');
+ subtitleFX = {text: rn + ' 获胜！', startTime: performance.now(), duration: 2200, color: '#ffb300'};
+ playMate('超时判负');
+ startAnimLoop();
+ updateUI(); draw(performance.now());
+ if (gameMode === 'online') { const overMsg = { type: 'game_over', reason: 'timeout', winner: RED }; if (!sendP2P(overMsg)) sendWS(overMsg); }
+ return true;
+ }
+ return false;
+}
+
+function updatePlayerBars() {
+ const showTimers = gameMode !== 'pvai' && !gameOver;
+ const barBlack = document.getElementById('playerBarBlack');
+ const barRed = document.getElementById('playerBarRed');
+ if (!barBlack || !barRed) return;
+ // 始终显示玩家栏（人机也显示），计时器仅在非人机显示
+ barBlack.classList.remove('hidden');
+ barRed.classList.remove('hidden');
+ if (!showTimers) {
+ // 隐藏计时器但保留头像和名字
+ const tb = document.getElementById('timerBlackBox');
+ const tr = document.getElementById('timerRedBox');
+ if (tb) tb.style.display = 'none';
+ if (tr) tr.style.display = 'none';
+ } else {
+ const tb = document.getElementById('timerBlackBox');
+ const tr = document.getElementById('timerRedBox');
+ if (tb) tb.style.display = '';
+ if (tr) tr.style.display = '';
+ }
+
+ // 双方头像+名字
+ const redAv = playerSide === RED ? (authAvatar || 0) : (opponentAvatar || 0);
+ const blackAv = playerSide === BLACK ? (authAvatar || 0) : (opponentAvatar || 0);
+ const redNm = playerSide === RED ? (authNickname || authUser || '红方') : (opponentNickname || '红方');
+ const blackNm = playerSide === BLACK ? (authNickname || authUser || '黑方') : (opponentNickname || '黑方');
+
+ const redAvEl = document.getElementById('redAvatar');
+ const blackAvEl = document.getElementById('blackAvatar');
+ const redNmEl = document.getElementById('redName');
+ const blackNmEl = document.getElementById('blackName');
+ if (redAvEl) redAvEl.textContent = AVATARS[redAv] || '👑';
+ if (blackAvEl) blackAvEl.textContent = AVATARS[blackAv] || '👑';
+ if (redNmEl) redNmEl.textContent = redNm;
+ if (blackNmEl) blackNmEl.textContent = blackNm;
+
+ // 计时器
+ const fmt = (secs) => {
+ const s = Math.max(0, Math.ceil(secs));
+ const m = Math.floor(s / 60);
+ return (m > 0 ? m + ':' + String(s % 60).padStart(2,'0') : String(s)) + '″';
+ };
+ const redBox = document.getElementById('timerRedBox');
+ const blackBox = document.getElementById('timerBlackBox');
+ if (redBox) {
+ redBox.textContent = fmt(timerRed);
+ redBox.classList.toggle('active', currentSide === RED && !gameOver);
+ redBox.classList.toggle('urgent', timerRed <= 10 && timerRed > 0);
+ }
+ if (blackBox) {
+ blackBox.textContent = fmt(timerBlack);
+ blackBox.classList.toggle('active', currentSide === BLACK && !gameOver);
+ blackBox.classList.toggle('urgent', timerBlack <= 10 && timerBlack > 0);
+ }
+}
+
+function startTimerForNewGame() {
+ initTimers();
+ timerLastTick = Date.now();
+ updatePlayerBars();
+}
+
+function showProfilePopup(who) {
+ // who: 'red' | 'black'
+ const isRed = who === 'red';
+ let name, avatar, stats;
+ if (isRed) {
+ name = playerSide === RED ? (authNickname || authUser || '红方') : (opponentNickname || '红方');
+ avatar = playerSide === RED ? (AVATARS[authAvatar] || '👤') : (AVATARS[opponentAvatar] !== undefined ? AVATARS[opponentAvatar] : '👤');
+ stats = playerSide === RED ? { gamesPlayed:0, gamesWon:0, rating:1000 } : (opponentStats || { gamesPlayed:0, gamesWon:0, rating:1000 });
+ } else {
+ name = playerSide === BLACK ? (authNickname || authUser || '黑方') : (opponentNickname || '黑方');
+ avatar = playerSide === BLACK ? (AVATARS[authAvatar] || '👤') : (AVATARS[opponentAvatar] !== undefined ? AVATARS[opponentAvatar] : '👤');
+ stats = playerSide === BLACK ? { gamesPlayed:0, gamesWon:0, rating:1000 } : (opponentStats || { gamesPlayed:0, gamesWon:0, rating:1000 });
+ }
+ const winRate = stats.gamesPlayed > 0 ? Math.round(stats.gamesWon / stats.gamesPlayed * 100) : 0;
+ const created = stats.createdAt ? stats.createdAt.slice(0, 10) : '未知';
+ const ovl = document.getElementById('roomOverlay');
+ const pnl = document.getElementById('roomPanel');
+ ovl.classList.remove('hidden');
+ pnl.className = 'room-panel profile-popup';
+ pnl.innerHTML = `
+ <div class="pf-avatar">${avatar}</div>
+ <div class="pf-name">${name}</div>
+ <div class="pf-stat">🏆 ${stats.rating} 分</div>
+ <div class="pf-stat">📊 ${stats.gamesPlayed} 局 | ${stats.gamesWon} 胜 (${winRate}%)</div>
+ <div class="pf-stat">📅 ${created} 加入</div>
+ <div class="room-btns" style="margin-top:12px;">
+ <button class="btn-cancel" id="btnCloseProfile">关闭</button>
+ </div>`;
+ document.getElementById('btnCloseProfile').onclick = hideRoomPanel;
+}
+
+// 绑定头像点击事件
+(function bindAvatarClicks() {
+ const redAv = document.getElementById('redAvatar');
+ const blackAv = document.getElementById('blackAvatar');
+ if (redAv) redAv.onclick = () => showProfilePopup('red');
+ if (blackAv) blackAv.onclick = () => showProfilePopup('black');
+})();
+
+// 时钟图标（计时器Canvas区域占位，实际绘制在draw中）
+
+function doMove(fr, fc, tr, tc) {
+ const captured = board[tr][tc];
+ const movingPiece = board[fr][fc];
+ history.push({fr,fc,tr,tc,piece:movingPiece,captured});
+ if (captured !== EMPTY) {
+ (color(captured) === BLACK ? capRed : capBlack).push(captured);
+ captureFX = {r: tr, c: tc, startTime: performance.now(), piece: captured};
+ // 屏幕字幕
+ subtitleFX = {text: '吃！', startTime: performance.now(), duration: 900, color: '#ff6d3a'};
+ playCapture();
+ } else {
+ playMove();
+ }
+ // 走子滑动动画（安全兜底：350ms 后强制清除，防止 rAF 暂停卡死）
+ moveFX = {fr, fc, tr, tc, piece: movingPiece, startTime: performance.now(), duration: 260};
+ clearTimeout(moveSafetyTimer);
+ moveSafetyTimer = setTimeout(() => { moveFX = null; }, 350);
+ startAnimLoop();
+ board[tr][tc] = movingPiece;
+ board[fr][fc] = EMPTY;
+ currentSide = enemy(currentSide);
+ // 记录局面历史（用于长将/长捉检测）
+ const movedSide = color(movingPiece);
+ const hashAfter = boardHash(board, currentSide);
+ const oppInCheck = isChecked(board, enemy(movedSide));
+ const threatPos = oppInCheck ? null : findThreatenedPiece(board, tr, tc);
+ positionHistory.push({
+ hash: hashAfter, side: movedSide,
+ opponentInCheck: oppInCheck, threatenedPos: threatPos,
+ fr, fc, tr, tc, piece: movingPiece, captured
+ });
+}
+
+function undoMove() {
+ if (!history.length) return false;
+ positionHistory.pop();
+ const last = history.pop();
+ board[last.fr][last.fc] = last.piece;
+ board[last.tr][last.tc] = last.captured;
+ currentSide = enemy(currentSide);
+ if (last.captured !== EMPTY) {
+ (color(last.captured) === BLACK ? capRed : capBlack).pop();
+ }
+ selR = -1; selC = -1;
+ gameOver = false;
+ // 清除动画状态
+ clearTimeout(moveSafetyTimer);
+ moveFX = null; captureFX = null; checkKingPos = null; subtitleFX = null;
+ // 重置当前方计时器
+ if (gameMode !== 'pvai') resetTimer(currentSide);
+ return true;
+}
+
+function afterMove() {
+ updateUI();
+
+ // ===== 开局识别与语音播报（仅红方） =====
+ if (!openingState.announced && history.length === 1) {
+ const m = history[0];
+ const open = identifyOpening(m.fr, m.fc, m.tr, m.tc, m.piece);
+ if (open) {
+ openingState.redFirst = open;
+ openingState.announced = true;
+ speak(open.name + '！', 300);
+ }
+ }
+
+ // 重置计时器（新走棋方）
+ if (gameMode !== 'pvai' && !gameOver) {
+ resetTimer(currentSide);
+ }
+
+ // 先检查绝杀（将死优先于长将/长捉判决）
+ if (isCheckmate(board, currentSide)) {
+ gameOver = true;
+ if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; }
+ checkKingPos = null;
+ const mateName = getCheckmateName(board, enemy(currentSide));
+ playMate(mateName);
+ subtitleFX = {text: mateName + '！', startTime: performance.now(), duration: 2200, color: '#ffb300'};
+ startAnimLoop();
+ showToast(`${currentSide===RED?'黑方':'红方'}获胜！${mateName}`);
+ // 联机模式：通知对手游戏结束
+ if (gameMode === 'online') {
+ const lastMove2 = history[history.length - 1];
+ if (lastMove2) {
+ const moveAndOver = { type: 'move', fr: lastMove2.fr, fc: lastMove2.fc, tr: lastMove2.tr, tc: lastMove2.tc, gameOver: true, winner: enemy(currentSide), mateName: mateName };
+ if (!sendP2P(moveAndOver)) sendWS(moveAndOver);
+ }
+ }
+ updateUI(); draw(performance.now()); return;
+ }
+ // 检查长将 — 不判负，提醒对方不能长将请变招
+ const perpCheck = checkPerpetualCheck(enemy(currentSide));
+ if (perpCheck) {
+ // 记住刚走的着法（撤销前取出，用于AI排除）
+ const bannedMove = history.length > 0 ? {
+ fr: history[history.length - 1].fr,
+ fc: history[history.length - 1].fc,
+ tr: history[history.length - 1].tr,
+ tc: history[history.length - 1].tc
+ } : null;
+ undoMove();
+ const violatorName = perpCheck.side === RED ? '红方' : '黑方';
+ showToast(`${violatorName}不能长将！请变招`);
+ // 播放降调提示音
+ try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch(e) {}
+ chime(800, 0.15, 0.25);
+ setTimeout(() => chime(600, 0.15, 0.3), 180);
+ subtitleFX = {text: '请变招！', startTime: performance.now(), duration: 1500, color: '#ff9800'};
+ startAnimLoop();
+ draw(performance.now());
+ updateUI();
+ // 如果AI长将，重新触发AI走棋（排除刚走的着法）
+ if (gameMode === 'pvai' && perpCheck.side !== playerSide && bannedMove) {
+ triggerAI(bannedMove);
+ }
+ return;
+ }
+	// 检查长捉/局面重复违规 — 不判负，提醒对方不可长捉请变招
+	const violation = checkPerpetualViolations();
+	if (violation) {
+	 // 记住刚走的着法（撤销前取出，用于AI排除）
+	 const bannedMove2 = history.length > 0 ? {
+	 fr: history[history.length - 1].fr,
+	 fc: history[history.length - 1].fc,
+	 tr: history[history.length - 1].tr,
+	 tc: history[history.length - 1].tc
+	 } : null;
+	 undoMove();
+	 const violatorName = violation.side === RED ? '红方' : '黑方';
+	 const tipText = violation.type === 'perpetual_chase' ? '不可长捉！' : '不可长打！';
+	 showToast(`${violatorName}${tipText}请变招`);
+	 // 播放降调提示音
+	 try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch(e) {}
+	 chime(800, 0.15, 0.25);
+	 setTimeout(() => chime(600, 0.15, 0.3), 180);
+	 subtitleFX = {text: '请变招！', startTime: performance.now(), duration: 1500, color: '#ff9800'};
+	 startAnimLoop();
+	 draw(performance.now());
+	 updateUI();
+	 // 如果AI违规，重新触发AI走棋（排除刚走的着法）
+	 if (gameMode === 'pvai' && violation.side !== playerSide && bannedMove2) {
+	 triggerAI(bannedMove2);
+	 }
+	 return;
+	}
+ // 更新将军动画状态
+ if (isChecked(board, currentSide)) {
+ const k = findKing(board, currentSide);
+ if (k) {
+ checkKingPos = {r: k[0], c: k[1]};
+ playCheck();
+ subtitleFX = {text: '将军！', startTime: performance.now(), duration: 1000, color: '#e53935'};
+ startAnimLoop();
+ } else {
+ checkKingPos = null;
+ }
+ showToast(`${currentSide===RED?'红方':'黑方'}被将军！`);
+ } else {
+ checkKingPos = null;
+ }
+ draw(performance.now());
+
+ // 联机模式：本地走棋后发送给对手（优先 P2P DataChannel）
+ if (!gameOver && gameMode === 'online' && enemy(currentSide) === playerSide) {
+ const lastMove = history[history.length - 1];
+ if (lastMove) {
+ const moveData = { type: 'move', fr: lastMove.fr, fc: lastMove.fc, tr: lastMove.tr, tc: lastMove.tc };
+ if (!sendP2P(moveData)) {
+ sendWS(moveData);
+ }
+ }
+ }
+
+ if (!gameOver && gameMode === 'pvai' && currentSide !== playerSide) {
+ aiThinking = true;
+ updateUI();
+ if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
+ aiTimeout = setTimeout(() => {
+ aiTimeout = null;
+ try {
+ const m = aiMove(board, currentSide, aiLevel);
+ if (m) { doMove(m.fr, m.fc, m.tr, m.tc); afterMove(); }
+ } catch(e) { console.error('AI error:', e); }
+ aiThinking = false;
+ draw(performance.now()); updateUI();
+ }, 500);
+ }
+}
+
+function updateUI() {
+ const el = document.getElementById('statusText');
+ const detail = document.getElementById('statusDetail');
+ const capEl = document.getElementById('capturedPieces');
+
+ // 双方头像昵称
+ const redName = playerSide === RED ? (authNickname || authUser || '红方') : (gameMode==='online' ? (opponentNickname || '对手') : '红方');
+ const blackName = playerSide === BLACK ? (authNickname || authUser || '黑方') : (gameMode==='online' ? (opponentNickname || '对手') : '黑方');
+ const redAv = playerSide === RED ? (AVATARS[authAvatar] || '👤') : (gameMode==='online' ? (AVATARS[opponentAvatar] || '👤') : '👤');
+ const blackAv = playerSide === BLACK ? (AVATARS[authAvatar] || '👤') : (gameMode==='online' ? (AVATARS[opponentAvatar] || '👤') : '👤');
+ const pvpNameTag = gameMode === 'pvp' ? `<span style="font-size:13px;color:#c89050;">${redAv} ${redName}</span> vs <span style="font-size:13px;color:#a08050;">${blackAv} ${blackName}</span>` : '';
+
+ if (gameOver) {
+ el.textContent = ` ${currentSide===RED?'黑方':'红方'}获胜！`;
+ detail.textContent = '绝杀 — 请开始新游戏';
+ } else if (aiThinking) {
+ el.textContent = ' AI思考中…';
+ detail.textContent = '';
+ } else {
+ el.textContent = `${currentSide===RED?'红方':'黑方'}走棋`;
+ const p2pActive = p2pDC && p2pDC.readyState === 'open';
+ const md = p2pActive ? 'P2P直连对战' : gameMode==='online'?'联机对战':gameMode==='pvp'?'双人对战':`人机对战 · ${['','简单','中等','困难'][aiLevel]}`;
+ const ck = isChecked(board,currentSide)?' · 将军!':'';
+ detail.textContent = md + ck + (pvpNameTag ? ' | ' + pvpNameTag : '');
+ }
+ let h = '';
+ capRed.forEach(p => h += `<span style="color:#b53c3c">${NAMES[p]}</span>`);
+ capBlack.forEach(p => h += `<span style="color:#1a1a2e">${NAMES[p]}</span>`);
+ capEl.innerHTML = h;
+ updatePlayerBars();
+}
+
+// ==================== 事件 ====================
+canvas.addEventListener('click', (e) => {
+ try {
+ if (gameOver || aiThinking) return;
+ if ((gameMode === 'pvai' || gameMode === 'online') && currentSide !== playerSide) return;
+ if (moveFX) return; // 动画进行中禁止操作（安全定时器350ms兜底）
+ const pos = getPos(e);
+ if (!pos) { draw(); return; } // 点到棋盘外也要重绘，防止 layout() 清空画布后未恢复
+ const {r, c} = pos;
+
+ if (selR >= 0 && selC >= 0) {
+ if (tryMove(board, selR, selC, r, c)) {
+ doMove(selR, selC, r, c); selR = -1; selC = -1; draw(); afterMove(); return;
+ }
+ if (board[r][c] !== EMPTY && color(board[r][c]) === currentSide) { playSelect(); selR = r; selC = c; startAnimLoop(); draw(); return; }
+ selR = -1; selC = -1; draw(); return;
+ }
+ if (board[r][c] !== EMPTY && color(board[r][c]) === currentSide) { playSelect(); selR = r; selC = c; startAnimLoop(); draw(); }
+ else { draw(); } // 点击空位/敌方棋子也重绘，防止 canvas 白屏
+ } catch(err) { console.error('点击错误:', err); }
+});
+
+canvas.addEventListener('touchstart', (e) => {
+ e.preventDefault();
+ canvas.dispatchEvent(new MouseEvent('click', {clientX:e.touches[0].clientX, clientY:e.touches[0].clientY}));
+}, {passive:false});
+
+document.getElementById('btnMenu').addEventListener('click', () => {
+ if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
+ aiThinking = false;
+ if (gameMode === 'online') {
+ resetOnlineState();
+ }
+ showMainMenu();
+});
+
+document.getElementById('btnNew').addEventListener('click', () => {
+ if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
+ if (gameMode === 'online') {
+ const p2pActive = p2pDC && p2pDC.readyState === 'open';
+ if (p2pActive) {
+ const newSide = Math.random() < 0.5 ? RED : BLACK;
+ sendP2P({ type: 'new_game', playerSide: newSide });
+ playerSide = newSide;
+ resetGameForOnline();
+ showToast(' 新一局开始！');
+ return;
+ }
+ if (ws && ws.readyState === WebSocket.OPEN) {
+ sendWS({ type: 'new_game' });
+ showToast(' 已请求新一局…');
+ return;
+ }
+ }
+ stopAllAnimations();
+ board = initBoard(); currentSide = RED; selR = -1; selC = -1;
+ history = []; positionHistory = [seedPositionHistory(board, currentSide)]; capRed = []; capBlack = [];
+ gameOver = false; aiThinking = false;
+ if (gameMode === 'pvp') { startTimerForNewGame(); }
+ openingState = { redFirst: null, blackFirst: null, announced: false };
+ aiOpeningName = null;
+ draw(); updateUI();
+ showToast(' 新游戏开始！');
+ // 如果人机且玩家执黑，AI先走
+ if (gameMode === 'pvai' && playerSide === BLACK) triggerAI();
+});
+
+document.getElementById('btnPvP').addEventListener('click', () => {
+ resetOnlineState();
+ switchToMode('pvp');
+ document.getElementById('btnNew').click();
+});
+
+document.getElementById('btnPvAI').addEventListener('click', () => {
+ resetOnlineState();
+ playerSide = RED;
+ switchToMode('pvai');
+ document.getElementById('btnNew').click();
+});
+
+document.getElementById('btnUndo').addEventListener('click', () => {
+ if (gameOver) { showToast('游戏已结束'); return; }
+ if (aiThinking) return;
+ if (gameMode === 'online') {
+ if (history.length === 0) { showToast('没有可悔的棋步'); return; }
+ const p2pActive = (p2pDC && p2pDC.readyState === 'open');
+ if (p2pActive) {
+ sendP2P({ type: 'undo_request' });
+ showToast('⏳ 已发送悔棋请求，等待对方同意…');
+ return;
+ }
+ if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('未连接到服务器'); return; }
+ sendWS({ type: 'undo_request' });
+ showToast('⏳ 已发送悔棋请求，等待对方同意…');
+ return;
+ }
+ if (gameMode === 'pvai' && history.length >= 2) { undoMove(); undoMove(); draw(); updateUI(); showToast('↩ 已悔棋'); }
+ else if (gameMode === 'pvp' && undoMove()) { draw(); updateUI(); showToast('↩ 已悔棋'); }
+});
+
+document.getElementById('btnSide').addEventListener('click', () => {
+ if (gameMode === 'online') {
+ if (history.length > 0) { showToast('只能在开局时申请换边'); return; }
+ const p2pActive2 = (p2pDC && p2pDC.readyState === 'open');
+ if (p2pActive2) {
+ sendP2P({ type: 'side_switch_request' });
+ } else {
+ sendWS({ type: 'side_switch_request' });
+ }
+ showToast(' 已发送换边请求，等待对方同意…');
+ return;
+ }
+
+ // 取消正在进行的AI思考和动画
+ if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
+ aiThinking = false;
+ stopAllAnimations();
+ // 换边并重新开始
+ playerSide = playerSide === RED ? BLACK : RED;
+ board = initBoard(); currentSide = RED; selR = -1; selC = -1;
+ history = []; positionHistory = [seedPositionHistory(board, currentSide)]; capRed = []; capBlack = [];
+ gameOver = false;
+ openingState = { redFirst: null, blackFirst: null, announced: false };
+ aiOpeningName = null;
+ draw(); updateUI();
+ showToast(` 换边成功 · 你执${playerSide===RED?'红方':'黑方'}`);
+ if (playerSide === BLACK) triggerAI();
+});
+
+document.getElementById('aiLevel').addEventListener('change', (e) => {
+ aiLevel = parseInt(e.target.value);
+ showToast(`AI: ${['','简单','中等','困难'][aiLevel]}`);
+});
+
+function triggerAI(bannedMove) {
+ if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
+ if (currentSide === playerSide || gameOver) return; // 不该AI走或游戏已结束
+ aiThinking = true; updateUI(); draw();
+ const aiSide = enemy(playerSide);
+ aiTimeout = setTimeout(() => {
+ aiTimeout = null;
+ try {
+ const m = aiMove(board, aiSide, aiLevel, bannedMove);
+ if (m) { doMove(m.fr, m.fc, m.tr, m.tc); afterMove(); }
+ } catch(e) { console.error('AI error:', e); }
+ aiThinking = false; draw(performance.now()); updateUI();
+ }, 500);
+}
+
+// ==================== 联机 WebSocket 逻辑 ====================
+
+function resetOnlineState() {
+ resetP2PState();
+ p2pEnabled = false;
+ disconnectWS();
+ wsStatus = 'disconnected';
+ onlineRoom = null;
+ onlineRole = null;
+ pendingOnlineMove = null;
+ updateWSIndicator();
+ hideRoomPanel();
+ switchToMode('pvp');
+}
+
+function updateWSIndicator() {
+ const dot = document.getElementById('wsDot');
+ const label = document.getElementById('wsLabel');
+ const indicator = document.getElementById('wsIndicator');
+ dot.className = 'ws-dot ' + wsStatus;
+ if (wsStatus === 'connected') {
+ label.textContent = onlineRoom ? '房间 ' + onlineRoom : '已连接';
+ indicator.style.display = 'inline-flex';
+ } else if (wsStatus === 'connecting') {
+ label.textContent = '连接中…';
+ indicator.style.display = 'inline-flex';
+ } else {
+ indicator.style.display = 'none';
+ }
+}
+
+function getServerUrl() {
+ // 优先使用用户自定义地址
+ if (wsServerAddr) {
+ const addr = wsServerAddr.includes(':') ? wsServerAddr : wsServerAddr + ':3456';
+ return `ws://${addr}`;
+ }
+ // 如果页面由服务器提供（非 file://），使用同一地址
+ if (window.location.protocol !== 'file:') {
+ return `ws://${window.location.host}`;
+ }
+ // 本地文件打开：默认 localhost
+ return 'ws://localhost:3456';
+}
+
+// 异步获取本机局域网IP（用于显示给好友）
+let localIP = '';
+function detectLocalIP() {
+ return new Promise((resolve) => {
+ try {
+ const pc = new RTCPeerConnection({ iceServers: [] });
+ pc.createDataChannel('');
+ pc.createOffer().then(offer => pc.setLocalDescription(offer));
+ pc.onicecandidate = (e) => {
+ if (e.candidate) {
+ const ip = e.candidate.candidate.match(/(\d+\.\d+\.\d+\.\d+)/);
+ if (ip && ip[1] && !ip[1].startsWith('127.')) {
+ localIP = ip[1];
+ pc.close();
+ resolve(localIP);
+ }
+ } else {
+ pc.close();
+ resolve(localIP);
+ }
+ };
+ setTimeout(() => { pc.close(); resolve(localIP); }, 3000);
+ } catch(e) { resolve(localIP); }
+ });
+}
+// 启动时自动检测
+detectLocalIP();
+
+function connectWS(onOpen) {
+ if (ws && ws.readyState === WebSocket.OPEN) { if (onOpen) onOpen(); return; }
+ disconnectWS();
+ wsIntentionalClose = false;
+ wsStatus = 'connecting';
+ updateWSIndicator();
+ updateServerStatusText('连接中…', '#ff9800');
+ const url = getServerUrl();
+ console.log('正在连接服务器:', url);
+ try {
+ ws = new WebSocket(url);
+ } catch(e) {
+ wsStatus = 'disconnected';
+ updateWSIndicator();
+ showToast('无法连接服务器，请确认服务器已启动');
+ showAuthErrorGlobal('无法连接服务器（目标: ' + url + '），请确认已运行 node server.js');
+ updateServerStatusText('无法连接 — 请启动服务器', '#e53935');
+ console.error('WebSocket 连接失败，目标地址:', url);
+ if (onOpen) onOpen(); // 回调以解锁UI
+ return;
+ }
+
+ // 连接超时（8秒）
+ const connTimeout = setTimeout(() => {
+ if (ws && ws.readyState !== WebSocket.OPEN) {
+ disconnectWS();
+ wsStatus = 'disconnected';
+ updateWSIndicator();
+ showToast('连接服务器超时（' + url + '），请确认服务器已启动');
+ showAuthErrorGlobal('连接超时（' + url + '）— 请在终端执行 node server.js 启动服务器');
+ updateServerStatusText('连接超时', '#e53935');
+ if (onOpen) onOpen(); // 回调以解锁UI
+ }
+ }, 8000);
+
+ ws.onopen = () => {
+ clearTimeout(connTimeout);
+ wsReconnectAttempts = 0;
+ wsStatus = 'connected';
+ console.log('WebSocket 已连接到', url);
+ updateWSIndicator();
+ updateServerStatusText('已连接', '#4caf50');
+ flushWSQueue();
+ if (!authUser && authToken) {
+ sendWS({ type: 'auth_reconnect', token: authToken });
+ }
+ if (onOpen) onOpen();
+ };
+ ws.onmessage = (e) => {
+ try { handleWSMessage(JSON.parse(e.data)); } catch(ex) {}
+ };
+ ws.onclose = () => {
+ clearTimeout(connTimeout);
+ console.log('WebSocket 连接断开');
+ wsStatus = 'disconnected';
+ updateWSIndicator();
+ updateServerStatusText('连接断开', '#ff9800');
+ if (!wsIntentionalClose) {
+ if (gameMode === 'online' && !gameOver) {
+ showToast('与服务器断开连接，正在重连…');
+ }
+ scheduleReconnect();
+ }
+ };
+ ws.onerror = () => {
+ clearTimeout(connTimeout);
+ console.error('WebSocket 连接错误, URL:', url);
+ wsStatus = 'disconnected';
+ updateWSIndicator();
+ updateServerStatusText('连接失败', '#e53935');
+ if (!wsIntentionalClose) {
+ scheduleReconnect();
+ }
+ if (onOpen) onOpen(); // 回调以解锁UI
+ };
+}
+
+let wsReconnectAttempts = 0;
+let wsReconnectMaxDelay = 30000; // 最大30秒
+
+function scheduleReconnect() {
+ if (wsReconnectTimer) return; // 已在重连中
+ if (wsIntentionalClose) return;
+ // 指数退避：1s → 2s → 4s → 8s → 16s → 30s
+ const delays = [1000, 2000, 4000, 8000, 16000, 30000];
+ const delay = delays[Math.min(wsReconnectAttempts, delays.length - 1)];
+ console.log(`将在 ${delay/1000}s 后重连…（第${wsReconnectAttempts + 1}次）`);
+ updateServerStatusText(`⏳ ${delay/1000}s 后重连…`, '#ff9800');
+ wsReconnectTimer = setTimeout(() => {
+ wsReconnectTimer = null;
+ wsReconnectAttempts++;
+ if (wsIntentionalClose) return;
+ console.log(`尝试重新连接服务器…（第${wsReconnectAttempts}次）`);
+ connectWS();
+ }, delay);
+}
+
+function disconnectWS() {
+ wsIntentionalClose = true;
+ if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+ if (ws) {
+ try { ws.onclose = null; ws.onerror = null; ws.onmessage = null; ws.close(); } catch(e) {}
+ ws = null;
+ }
+}
+
+// 更新欢迎界面/主菜单的服务器状态文字
+function updateServerStatusText(text, color) {
+ const st = document.getElementById('serverStatusText');
+ if (st) { st.textContent = text; st.style.color = color || '#aaa'; }
+}
+
+// 显示服务器状态（不创建额外连接，基于主ws状态）
+function checkServerStatus() {
+ if (ws && ws.readyState === WebSocket.OPEN) {
+ updateServerStatusText(' 服务器在线', '#4caf50');
+ } else if (wsStatus === 'connecting') {
+ updateServerStatusText('连接中…', '#ff9800');
+ } else if (wsStatus === 'connected' && (!ws || ws.readyState !== WebSocket.OPEN)) {
+ // 刚断开
+ updateServerStatusText(' 连接断开，自动重连中…', '#ff9800');
+ } else {
+ // 初始状态：尚未尝试连接
+ updateServerStatusText('登录或注册时将自动连接', '#888');
+ }
+}
+
+// 在认证面板中显示全局错误
+function showAuthErrorGlobal(msg) {
+ const el = document.getElementById('authError');
+ if (el) el.textContent = msg;
+ const wc = document.getElementById('welcomeCard');
+ if (wc) {
+ let errEl = wc.querySelector('.auth-error');
+ if (!errEl) {
+ errEl = document.createElement('div');
+ errEl.className = 'auth-error';
+ const btns = wc.querySelector('.welcome-btns');
+ if (btns) btns.parentNode.insertBefore(errEl, btns);
+ else wc.appendChild(errEl);
+ }
+ errEl.textContent = msg;
+ }
+}
+
+let wsMsgQueue = []; // 连接中暂存的消息
+
+function sendWS(data) {
+ if (ws && ws.readyState === WebSocket.OPEN) {
+ ws.send(JSON.stringify(data));
+ return true;
+ }
+ if (ws && ws.readyState === WebSocket.CONNECTING) {
+ // 连接中，暂存消息等连上后发送
+ wsMsgQueue.push(data);
+ return true;
+ }
+ // 未连接 → 提示用户
+ showToast(' 未连接到服务器，请检查服务器是否启动');
+ updateServerStatusText(' 未连接 — 请启动服务器', '#e53935');
+ return false;
+}
+
+// 连接建立后发送暂存的消息
+function flushWSQueue() {
+ if (wsMsgQueue.length > 0) {
+ const queue = wsMsgQueue;
+ wsMsgQueue = [];
+ queue.forEach(data => sendWS(data));
+ }
+}
+
+function handleWSMessage(msg) {
+ switch (msg.type) {
+
+ // ========== 服务器信息 ==========
+ case 'server_info':
+ if (msg.ips) serverIPs = msg.ips;
+ if (msg.port) serverPort = msg.port;
+ console.log(' 服务器信息:', serverIPs, '端口:', serverPort);
+ break;
+
+ // ========== 认证响应 ==========
+ case 'register_result':
+ if (msg.success) {
+ showToast(' ' + msg.message);
+ showAuthPanel('login');
+ } else {
+ const errEl = document.getElementById('authError');
+ if (errEl) errEl.textContent = msg.message;
+ showToast(' ' + msg.message);
+ }
+ break;
+
+ case 'login_result':
+ if (msg.success) {
+ authUser = msg.username;
+ authNickname = msg.nickname || msg.username;
+ authAvatar = msg.avatar || 0;
+ authToken = msg.token;
+ saveAuthToStorage();
+ updateUserButton();
+ draw();
+ updateUI();
+ showToast(' ' + authUser + '，欢迎回来！');
+ showMainMenu();
+ } else {
+ const errEl = document.getElementById('authError');
+ if (errEl) errEl.textContent = msg.message;
+ showToast(' ' + msg.message);
+ }
+ break;
+
+ case 'forgot_password_result':
+ if (msg.success) {
+ // 查找手机号时传的phone需要记住
+ const phInput = document.getElementById('forgotPhoneInput');
+ const phone = phInput ? phInput.value.trim() : '';
+ showAuthPanel('reset', { username: msg.username, phone: phone });
+ } else {
+ const errEl = document.getElementById('authError');
+ if (errEl) errEl.textContent = msg.message;
+ showToast(' ' + msg.message);
+ }
+ break;
+
+ case 'reset_password_result':
+ if (msg.success) {
+ showToast(' ' + msg.message);
+ showAuthPanel('login');
+ } else {
+ const errEl = document.getElementById('authError');
+ if (errEl) errEl.textContent = msg.message;
+ showToast(' ' + msg.message);
+ }
+ break;
+
+ case 'logout_result':
+ break;
+
+ case 'auth_reconnect_result':
+ if (msg.success) {
+ authUser = msg.username;
+ authNickname = msg.nickname || msg.username;
+ authAvatar = msg.avatar || 0;
+ updateUserButton();
+ draw();
+ updateUI();
+ showMainMenu();
+ } else {
+ clearAuth();
+ }
+ break;
+
+ // ========== 房间 ==========
+ case 'room_created':
+ onlineRoom = msg.room;
+ playerSide = msg.playerSide; // RED=8 (房主)
+ onlineRole = 'host';
+ showRoomPanel('waiting', msg.room);
+ showToast(' 房间已创建，等待对手加入…');
+ break;
+
+ case 'opponent_joined':
+ if (msg.opponentName) opponentNickname = msg.opponentName;
+ if (msg.opponentAvatar !== undefined) opponentAvatar = msg.opponentAvatar;
+ if (msg.opponentStats) opponentStats = msg.opponentStats;
+ updateUI();
+ showToast(' 对手已加入！');
+ break;
+
+ case 'game_start':
+ playerSide = msg.playerSide;
+ onlineRole = onlineRole || (msg.playerSide === 8 ? 'host' : 'guest');
+ if (msg.opponentName) opponentNickname = msg.opponentName;
+ if (msg.opponentAvatar !== undefined) opponentAvatar = msg.opponentAvatar;
+ if (msg.opponentStats) opponentStats = msg.opponentStats;
+ hideRoomPanel();
+ // 开始新游戏
+ resetGameForOnline();
+ showToast(` 对局开始！你执${playerSide === 8 ? '红方' : '黑方'}`);
+ // 自动启动 P2P 协商（房主发起 offer）
+ if (p2pEnabled && onlineRole === 'host') {
+ startP2PNegotiation('host');
+ console.log(' 房主发起 P2P 协商…');
+ }
+ break;
+
+ // ========== WebRTC P2P 信令（自动协商） ==========
+ case 'webrtc_offer':
+ console.log(' 收到 P2P offer，准备应答…');
+ handleP2POffer(msg.data);
+ break;
+
+ case 'webrtc_answer':
+ console.log(' 收到 P2P answer，完成连接…');
+ handleP2PAnswer(msg.data);
+ break;
+
+ case 'webrtc_ice':
+ handleP2PIce(msg.data);
+ break;
+
+ case 'move':
+ // 接收对手棋步
+ if (gameOver) return;
+ if (moveFX) return; // 动画进行中，稍后再试
+ // 直接执行对手的走法
+ {
+ const m = msg; // {fr, fc, tr, tc}
+ if (m.gameOver) {
+ // 对手已绝杀获胜，直接显示结果
+ const piece2 = board[m.fr][m.fc];
+ if (piece2 && color(piece2) === enemy(playerSide) && tryMove(board, m.fr, m.fc, m.tr, m.tc)) {
+ doMove(m.fr, m.fc, m.tr, m.tc);
+ }
+ gameOver = true;
+ if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; }
+ checkKingPos = null;
+ const mn = m.mateName || '绝杀';
+ playMate(mn);
+ subtitleFX = {text: mn + '！', startTime: performance.now(), duration: 2200, color: '#ffb300'};
+ startAnimLoop();
+ showToast('你被' + mn + '！' + (m.winner === RED ? '红方' : '黑方') + '获胜');
+ updateUI(); draw(performance.now());
+ return;
+ }
+ const piece = board[m.fr][m.fc];
+ if (!piece || color(piece) !== enemy(playerSide)) return; // 安全检查
+ if (!tryMove(board, m.fr, m.fc, m.tr, m.tc)) return;
+ doMove(m.fr, m.fc, m.tr, m.tc);
+ afterMove();
+ }
+ break;
+
+ case 'new_game':
+ playerSide = msg.playerSide;
+ resetGameForOnline();
+ showToast(` 新一局！你执${playerSide === 8 ? '红方' : '黑方'}`);
+ break;
+
+ case 'undo_request':
+ // 对手请求悔棋 → 弹出确认框
+ {
+ const overlay = document.getElementById('roomOverlay');
+ const panel = document.getElementById('roomPanel');
+ overlay.classList.remove('hidden');
+ panel.className = 'room-panel';
+ panel.innerHTML = `
+ <h3> 悔棋请求</h3>
+ <p>${msg.from || '对手'} 请求悔棋，是否同意？</p>
+ <div class="room-btns">
+ <button class="btn-confirm" id="btnAcceptUndo">同意</button>
+ <button class="btn-cancel" id="btnRejectUndo">拒绝</button>
+ </div>`;
+ document.getElementById('btnAcceptUndo').onclick = () => {
+ hideRoomPanel();
+ undoMove();
+ draw();
+ updateUI();
+ sendWS({ type: 'undo_response', accept: true });
+ showToast(' 已同意悔棋');
+ };
+ document.getElementById('btnRejectUndo').onclick = () => {
+ hideRoomPanel();
+ sendWS({ type: 'undo_response', accept: false });
+ showToast(' 已拒绝悔棋');
+ };
+ }
+ break;
+
+ case 'undo_response':
+ if (msg.accept) {
+ undoMove();
+ draw();
+ updateUI();
+ showToast(' 对方同意悔棋');
+ } else {
+ showToast(' 对方拒绝悔棋');
+ }
+ break;
+
+ case 'side_switch_request':
+ // 对手请求换边 → 弹出确认框
+ {
+ const ovl = document.getElementById('roomOverlay');
+ const pnl = document.getElementById('roomPanel');
+ ovl.classList.remove('hidden');
+ pnl.className = 'room-panel';
+ pnl.innerHTML = `
+ <h3> 换边请求</h3>
+ <p>对手请求换边，是否同意？</p>
+ <div class="room-btns">
+ <button class="btn-confirm" id="btnAcceptSwitch">同意</button>
+ <button class="btn-cancel" id="btnRejectSwitch">拒绝</button>
+ </div>`;
+ document.getElementById('btnAcceptSwitch').onclick = () => {
+ hideRoomPanel();
+ playerSide = playerSide === RED ? BLACK : RED;
+ board = initBoard(); currentSide = RED; selR = -1; selC = -1;
+ history = []; positionHistory = [seedPositionHistory(board, currentSide)]; capRed = []; capBlack = [];
+ gameOver = false; openingState = { redFirst: null, blackFirst: null, announced: false };
+ draw(); updateUI();
+ sendWS({ type: 'side_switch_response', accept: true });
+ showToast(' 已同意换边');
+ };
+ document.getElementById('btnRejectSwitch').onclick = () => {
+ hideRoomPanel();
+ sendWS({ type: 'side_switch_response', accept: false });
+ showToast(' 已拒绝换边');
+ };
+ }
+ break;
+
+ case 'side_switch_response':
+ if (msg.accept) {
+ playerSide = playerSide === RED ? BLACK : RED;
+ board = initBoard(); currentSide = RED; selR = -1; selC = -1;
+ history = []; positionHistory = [seedPositionHistory(board, currentSide)]; capRed = []; capBlack = [];
+ gameOver = false; openingState = { redFirst: null, blackFirst: null, announced: false };
+ draw(); updateUI();
+ showToast(' 对方同意换边！你执' + (playerSide===RED?'红方':'黑方'));
+ } else {
+ showToast(' 对方拒绝换边');
+ }
+ break;
+
+ case 'game_over':
+ gameOver = true;
+ if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; }
+ {
+ const mySide = playerSide;
+ const iWon = msg.winner === mySide;
+ showToast(iWon ? ' 你获胜！对手' + (msg.reason === 'timeout' ? '超时' : '认输') : ' 你输了！');
+ updateUI();
+ draw(performance.now());
+ }
+ break;
+
+ case 'opponent_disconnected':
+ showToast(' 对手断开连接');
+ hideRoomPanel();
+ resetOnlineState();
+ showMainMenu();
+ break;
+
+ case 'error':
+ showToast(' ' + msg.message);
+ if (wsStatus === 'connecting') {
+ disconnectWS();
+ wsStatus = 'disconnected';
+ updateWSIndicator();
+ hideRoomPanel();
+ }
+ break;
+ }
+}
+
+function resetGameForOnline() {
+ if (aiTimeout) { clearTimeout(aiTimeout); aiTimeout = null; }
+ stopAllAnimations();
+ board = initBoard();
+ currentSide = RED; // 红方永远先走
+ selR = -1; selC = -1;
+ history = [];
+ positionHistory = [seedPositionHistory(board, currentSide)];
+ capRed = []; capBlack = [];
+ gameOver = false;
+ aiThinking = false;
+ pendingOnlineMove = null;
+ openingState = { redFirst: null, blackFirst: null, announced: false };
+ aiOpeningName = null;
+ startTimerForNewGame();
+ draw();
+ updateUI();
+}
+
+// ==================== WebRTC 自动 P2P（服务器信令，无需复制粘贴） ====================
+let p2pPC = null; // RTCPeerConnection
+let p2pDC = null; // DataChannel
+let p2pEnabled = false; // 是否启用 P2P 加速
+let p2pNegotiating = false; // 是否正在协商中
+
+function resetP2PState() {
+ if (p2pDC) { try { p2pDC.close(); } catch(e) {} }
+ if (p2pPC) { try { p2pPC.close(); } catch(e) {} }
+ p2pPC = null; p2pDC = null; p2pNegotiating = false;
+}
+
+
+
+function getIceServers() {
+ return [
+ // 国内可用的 STUN 服务器
+ { urls: 'stun:stun.miwifi.com:3478' },
+ { urls: 'stun:stun.qq.com:3478' },
+ { urls: 'stun:stun.xten.com:3478' },
+ // 国际备用 STUN
+ { urls: 'stun:stun1.l.google.com:19302' },
+ { urls: 'stun:stun2.l.google.com:19302' },
+ // TURN 中继（P2P 穿透失败时的兜底，国内可能较慢但能用）
+ { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+ { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+ ];
+}
+
+function setupDataChannel(ch) {
+ const onOpen = () => {
+ p2pDC = ch;
+ p2pNegotiating = false;
+ console.log(' P2P DataChannel 已建立，棋步将通过直连传输');
+ showToast(' P2P 直连已建立');
+ };
+ ch.onopen = onOpen;
+ ch.onmessage = (e) => { try { handleP2PMessage(JSON.parse(e.data)); } catch(ex) {} };
+ ch.onclose = () => {
+ p2pDC = null;
+ console.log(' P2P DataChannel 断开，回退到服务器中继');
+ showToast(' P2P 断开，使用服务器中继');
+ };
+ ch.onerror = () => { console.warn('P2P DataChannel 错误'); };
+ // 通道可能已经打开（访客接收时）
+ if (ch.readyState === 'open') onOpen();
+}
+
+function sendP2P(data) {
+ if (p2pDC && p2pDC.readyState === 'open') { p2pDC.send(JSON.stringify(data)); return true; }
+ return false;
+}
+
+function handleP2PMessage(msg) {
+ switch (msg.type) {
+ case 'move':
+ if (gameOver || moveFX) return;
+ {
+ const m2 = msg;
+ if (m2.gameOver) {
+ const piece3 = board[m2.fr][m2.fc];
+ if (piece3 && color(piece3) === enemy(playerSide) && tryMove(board, m2.fr, m2.fc, m2.tr, m2.tc)) {
+ doMove(m2.fr, m2.fc, m2.tr, m2.tc);
+ }
+ gameOver = true;
+ if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; }
+ checkKingPos = null;
+ const mn2 = m2.mateName || '绝杀';
+ playMate(mn2);
+ subtitleFX = {text: mn2 + '！', startTime: performance.now(), duration: 2200, color: '#ffb300'};
+ startAnimLoop();
+ showToast('你被' + mn2 + '！' + (m2.winner === RED ? '红方' : '黑方') + '获胜');
+ updateUI(); draw(performance.now());
+ return;
+ }
+ const piece = board[msg.fr][msg.fc];
+ if (!piece || color(piece) !== enemy(playerSide)) return;
+ if (!tryMove(board, msg.fr, msg.fc, msg.tr, msg.tc)) return;
+ doMove(msg.fr, msg.fc, msg.tr, msg.tc);
+ afterMove();
+ }
+ break;
+ case 'new_game':
+ playerSide = msg.playerSide;
+ resetGameForOnline();
+ showToast(` 新一局！你执${playerSide === RED ? '红方' : '黑方'}`);
+ break;
+ case 'undo_request':
+ {
+ const overlay = document.getElementById('roomOverlay');
+ const panel = document.getElementById('roomPanel');
+ overlay.classList.remove('hidden');
+ panel.innerHTML = `
+ <h3> 悔棋请求</h3>
+ <p>对手请求悔棋，是否同意？</p>
+ <div class="room-btns">
+ <button class="btn-confirm" id="btnAcceptUndo">同意</button>
+ <button class="btn-cancel" id="btnRejectUndo">拒绝</button>
+ </div>`;
+ document.getElementById('btnAcceptUndo').onclick = () => {
+ hideRoomPanel(); undoMove(); draw(); updateUI();
+ sendP2P({ type: 'undo_response', accept: true }); showToast(' 已同意悔棋');
+ };
+ document.getElementById('btnRejectUndo').onclick = () => {
+ hideRoomPanel();
+ sendP2P({ type: 'undo_response', accept: false }); showToast(' 已拒绝悔棋');
+ };
+ }
+ break;
+ case 'undo_response':
+ if (msg.accept) { undoMove(); draw(); updateUI(); showToast(' 对方同意悔棋'); }
+ else { showToast(' 对方拒绝悔棋'); }
+ break;
+
+ case 'side_switch_request':
+ {
+ const ovl2 = document.getElementById('roomOverlay');
+ const pnl2 = document.getElementById('roomPanel');
+ ovl2.classList.remove('hidden');
+ pnl2.className = 'room-panel';
+ pnl2.innerHTML = '<h3> 换边请求</h3><p>对手请求换边，是否同意？</p><div class="room-btns"><button class="btn-confirm" id="btnAcceptSwitch2">同意</button><button class="btn-cancel" id="btnRejectSwitch2">拒绝</button></div>';
+ document.getElementById('btnAcceptSwitch2').onclick = () => {
+ hideRoomPanel();
+ playerSide = playerSide === RED ? BLACK : RED;
+ board = initBoard(); currentSide = RED; selR = -1; selC = -1;
+ history = []; positionHistory = [seedPositionHistory(board, currentSide)]; capRed = []; capBlack = [];
+ gameOver = false; openingState = { redFirst: null, blackFirst: null, announced: false };
+ draw(); updateUI();
+ sendP2P({ type: 'side_switch_response', accept: true });
+ showToast(' 已同意换边');
+ };
+ document.getElementById('btnRejectSwitch2').onclick = () => {
+ hideRoomPanel();
+ sendP2P({ type: 'side_switch_response', accept: false });
+ showToast(' 已拒绝换边');
+ };
+ }
+ break;
+
+ case 'side_switch_response':
+ if (msg.accept) {
+ playerSide = playerSide === RED ? BLACK : RED;
+ board = initBoard(); currentSide = RED; selR = -1; selC = -1;
+ history = []; positionHistory = [seedPositionHistory(board, currentSide)]; capRed = []; capBlack = [];
+ gameOver = false; openingState = { redFirst: null, blackFirst: null, announced: false };
+ draw(); updateUI();
+ showToast(' 对方同意换边！你执' + (playerSide===RED?'红方':'黑方'));
+ } else {
+ showToast(' 对方拒绝换边');
+ }
+ break;
+
+ case 'game_over':
+ gameOver = true;
+ if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; }
+ {
+ const mySide2 = playerSide;
+ const iWon2 = msg.winner === mySide2;
+ showToast(iWon2 ? ' 你获胜！对手' + (msg.reason === 'timeout' ? '超时' : '认输') : ' 你输了！');
+ updateUI();
+ draw(performance.now());
+ }
+ break;
+ }
+}
+
+// ============ WebRTC 自动协商（通过服务器交换SDP，无需复制粘贴） ============
+
+// 启动 P2P 协商 — 房主发起 offer，访客等待 offer
+async function startP2PNegotiation(role) {
+ if (p2pNegotiating || p2pDC) return; // 已在协商或已连接
+ p2pNegotiating = true;
+ console.log(' 启动 P2P 协商，角色:', role);
+
+ try {
+ p2pPC = new RTCPeerConnection({ iceServers: getIceServers() });
+
+ // ICE 候选通过服务器转发
+ p2pPC.onicecandidate = (e) => {
+ if (e.candidate) {
+ sendWS({ type: 'webrtc_ice', data: e.candidate });
+ }
+ };
+
+ if (role === 'host') {
+ // 房主：创建 DataChannel，发起 offer
+ p2pDC = p2pPC.createDataChannel('chess');
+ setupDataChannel(p2pDC);
+
+ const offer = await p2pPC.createOffer();
+ await p2pPC.setLocalDescription(offer);
+ sendWS({ type: 'webrtc_offer', data: p2pPC.localDescription });
+ } else {
+ // 访客：等待 DataChannel
+ p2pPC.ondatachannel = (e) => {
+ p2pDC = e.channel;
+ setupDataChannel(e.channel);
+ };
+ }
+ } catch(e) {
+ console.error('P2P 协商失败:', e);
+ resetP2PState();
+ p2pNegotiating = false;
+ }
+}
+
+// 处理 WebRTC offer（访客收到）
+async function handleP2POffer(offer) {
+ if (!p2pPC || p2pNegotiating === false) {
+ // 访客还未初始化 RTCPeerConnection，先初始化
+ await startP2PNegotiation('guest');
+ if (!p2pPC) return;
+ }
+ try {
+ await p2pPC.setRemoteDescription(new RTCSessionDescription(offer));
+ const answer = await p2pPC.createAnswer();
+ await p2pPC.setLocalDescription(answer);
+ sendWS({ type: 'webrtc_answer', data: p2pPC.localDescription });
+ } catch(e) {
+ console.error('处理 offer 失败:', e);
+ resetP2PState();
+ p2pNegotiating = false;
+ }
+}
+
+// 处理 WebRTC answer（房主收到）
+async function handleP2PAnswer(answer) {
+ if (!p2pPC) return;
+ try {
+ await p2pPC.setRemoteDescription(new RTCSessionDescription(answer));
+ } catch(e) {
+ console.error('处理 answer 失败:', e);
+ resetP2PState();
+ p2pNegotiating = false;
+ }
+}
+
+// 处理 ICE 候选
+async function handleP2PIce(candidate) {
+ if (!p2pPC) return;
+ try {
+ await p2pPC.addIceCandidate(new RTCIceCandidate(candidate));
+ } catch(e) {
+ console.error('添加 ICE 候选失败:', e);
+ }
+}
+
+// ============ 共享函数 ============
+
+function showOnlineJoinPanel() {
+ const p = document.getElementById('roomPanel');
+ const serverInfo = (serverIPs.length > 0)
+ ? serverIPs.map(x => `http://${x.ip}:${serverPort}`).join(' · ')
+ : (wsServerAddr ? `ws://${wsServerAddr}:3456` : '本机 (localhost:3456)');
+ const wsConnected = ws && ws.readyState === WebSocket.OPEN;
+ p.innerHTML = `
+ <h3> 加入联机房间</h3>
+ <p style="font-size:11px;color:${wsConnected ? '#4caf50' : '#e53935'};margin-bottom:4px;">${wsConnected ? ' 已连接' : ' 未连接服务器'}</p>
+ <p style="font-size:11px;color:#aaa;">${serverInfo}</p>
+ <p style="font-size:12px;color:#888;margin-top:8px;">输入房主分享的4位房间号</p>
+ <input type="text" id="inputRoomCode" maxlength="4" placeholder="房间号" inputmode="numeric" pattern="[0-9]*" autofocus style="width:100%;padding:10px 14px;font-size:28px;text-align:center;letter-spacing:10px;border:2px solid #c9a96e;border-radius:10px;font-family:inherit;color:#3d3226;margin-bottom:10px;">
+ <div class="auth-error" id="authError" style="font-size:12px;color:#e53935;margin-bottom:4px;min-height:16px;"></div>
+ <div class="room-btns" style="margin-top:8px;">
+ <button class="btn-confirm" id="btnSubmitJoin" ${wsConnected ? '' : 'disabled'}>加入房间</button>
+ <button class="btn-cancel" id="btnCancelJoin">取消</button>
+ </div>
+ <p style="font-size:10px;color:#999;margin-top:6px;"> 连不上？<a id="linkGoServer" style="cursor:pointer;color:#8b7355;">设置服务器地址</a></p>`;
+ document.getElementById('roomOverlay').classList.remove('hidden');
+ const input = document.getElementById('inputRoomCode');
+ input.addEventListener('input', () => { input.value = input.value.replace(/\\D/g, ''); });
+ document.getElementById('linkGoServer').onclick = () => showRoomPanel('serverConfig');
+ document.getElementById('btnSubmitJoin').onclick = function() {
+ const code = input.value.trim();
+ if (code.length !== 4) { showToast('请输入4位房间号'); return; }
+ const btn = this;
+ btn.textContent = '加入中…';
+ btn.disabled = true;
+ ensureWS(() => {
+ btn.textContent = '加入房间';
+ btn.disabled = false;
+ if (!sendWS({ type: 'join_room', room: code })) {
+ showToast(' 发送失败，请检查服务器连接');
+ return;
+ }
+ onlineRoom = code;
+ onlineRole = 'guest';
+ });
+ };
+ document.getElementById('btnCancelJoin').onclick = () => { hideRoomPanel(); showMainMenu(); };
+}
+
+function showRoomPanel(mode, roomCode) {
+ const overlay = document.getElementById('roomOverlay');
+ const panel = document.getElementById('roomPanel');
+ overlay.classList.remove('hidden');
+ const serverInfo = wsServerAddr ? ` ${wsServerAddr}` : ' 本机 (localhost:3456)';
+
+ if (mode === 'choose') {
+ // 联机模式选择面板
+ const wsConnected = ws && ws.readyState === WebSocket.OPEN;
+ const wsConnected2 = ws && ws.readyState === WebSocket.OPEN;
+ const wsConnecting2 = ws && ws.readyState === WebSocket.CONNECTING;
+ const serverURL = getServerUrl();
+ const serverDisplay = window.location.protocol === 'file:' ? '未检测到服务器' : serverURL;
+ if (!wsConnected2 && !wsConnecting2) { connectWS(); }
+ const statusColor2 = wsConnected2 ? '#4caf50' : (wsConnecting2 ? '#ff9800' : '#e53935');
+ const statusText2 = wsConnected2 ? ' 已连接' : (wsConnecting2 ? '⏳ 连接中…' : ' 未连接');
+ panel.innerHTML = `
+ <h3>联机对战</h3>
+ <p style="font-size:11px;color:${statusColor2};margin-bottom:4px;">${statusText2}</p>
+ <p style="font-size:11px;color:#aaa;word-break:break-all;">${serverDisplay}</p>
+ <p style="font-size:12px;color:#888;margin-bottom:8px;">同一WiFi下，创建房间获得4位房号发给好友</p>
+ <div class="room-btns" style="flex-direction:column;gap:10px;">
+ <button class="btn-confirm" id="btnGoCreate" ${wsConnected2 ? '' : 'disabled'}>创建房间</button>
+ <button class="btn-confirm" id="btnGoJoin" ${wsConnected2 ? '' : 'disabled'}>加入房间</button>
+ <button class="btn-cancel" id="btnCancelRoom" style="margin-top:6px;">返回</button>
+ </div>
+ <div style="margin-top:10px;font-size:11px;color:#aaa;">
+ <a id="linkP2P" style="cursor:pointer;color:#4caf50;"> P2P加速</a>
+ &nbsp;|&nbsp;
+ <a id="linkSetServer" style="cursor:pointer;color:#8b7355;"> 服务器</a>
+ </div>
+ <div style="margin-top:10px;font-size:10px;color:#e53935;display:${wsConnected2 || wsConnecting2 ? 'none' : 'block'};">
+ <p style="margin:2px 0;"> 无法连接服务器</p>
+ <p style="margin:2px 0;">1. 确认电脑已运行 <b>node server.js</b></p>
+ <p style="margin:2px 0;">2. 手机连同一WiFi</p>
+ </div>`;
+ document.getElementById('btnGoCreate').onclick = () => {
+ ensureWS(() => {
+ if (!sendWS({ type: 'create_room' })) {
+ showToast(' 发送失败，请检查服务器连接');
+ }
+ });
+ };
+ document.getElementById('btnGoJoin').onclick = () => showOnlineJoinPanel();
+ document.getElementById('btnCancelRoom').onclick = () => {
+ hideRoomPanel(); showMainMenu();
+ };
+ document.getElementById('linkP2P').onclick = () => showRoomPanel('p2p');
+ document.getElementById('linkSetServer').onclick = () => showRoomPanel('serverConfig');
+ } else if (mode === 'p2p') {
+ // P2P 加速模式：与联机模式流程相同（4位房号），但自动尝试 WebRTC 直连
+ p2pEnabled = true;
+ const wsConnected = ws && ws.readyState === WebSocket.OPEN;
+ const wsConnecting = ws && ws.readyState === WebSocket.CONNECTING;
+ if (!wsConnected && !wsConnecting) { connectWS(); }
+ const statusColor = wsConnected ? '#4caf50' : (wsConnecting ? '#ff9800' : '#e53935');
+ const statusText = wsConnected ? ' 已连接' : (wsConnecting ? '⏳ 连接中…' : ' 未连接');
+ panel.innerHTML = `
+ <h3> P2P 加速联机</h3>
+ <p style="font-size:12px;color:#4caf50;margin-bottom:4px;"> 自动直连 · 更低延迟</p>
+ <p style="font-size:11px;color:#888;">使用4位房间号，自动建立P2P直连<br>无需复制粘贴任何代码</p>
+ <p style="font-size:11px;color:${statusColor};margin:6px 0;">${statusText}</p>
+ <div class="room-btns" style="flex-direction:column;gap:10px;">
+ <button class="btn-confirm" id="btnGoCreate" ${wsConnected ? '' : 'disabled'}>创建房间</button>
+ <button class="btn-confirm" id="btnGoJoin" ${wsConnected ? '' : 'disabled'}>加入房间</button>
+ <button class="btn-cancel" id="btnCancelRoom" style="margin-top:6px;">返回</button>
+ </div>
+ <p style="font-size:10px;color:#999;margin-top:6px;"> 与联机模式一样简单，自动尝试P2P加速</p>`;
+ document.getElementById('btnGoCreate').onclick = () => {
+ ensureWS(() => sendWS({ type: 'create_room' }));
+ };
+ document.getElementById('btnGoJoin').onclick = () => showOnlineJoinPanel();
+ document.getElementById('btnCancelRoom').onclick = () => { p2pEnabled = false; showRoomPanel('choose'); };
+ } else if (mode === 'serverConfig') {
+ const currentAddr = wsServerAddr || 'localhost';
+ const serverIPList = serverIPs.length > 0
+ ? serverIPs.map(x => `<b>http://${x.ip}:${serverPort}</b>`).join('<br>&nbsp;&nbsp;&nbsp;')
+ : (localIP ? `<b>http://${localIP}:${serverPort}</b>` : '未检测到（请检查网络）');
+ panel.innerHTML = `
+ <h3> 服务器设置</h3>
+ <p style="font-size:12px;color:#4caf50;margin-bottom:8px;"> 服务器已启动</p>
+ <p style="font-size:12px;color:#888;"> 手机浏览器访问以下地址：</p>
+ <p style="font-size:14px;color:#3b5998;line-height:1.8;">${serverIPList}</p>
+ <p style="font-size:11px;color:#999;margin-top:8px;">手机和电脑需在同一WiFi下</p>
+ <div style="border-top:1px solid #eee;margin:12px 0;padding-top:10px;">
+ <p style="font-size:12px;color:#888;">自定义服务器IP：</p>
+ <input type="text" id="inputServerAddr" placeholder="例如：192.168.1.100" value="${wsServerAddr}">
+ </div>
+ <div class="room-btns" style="margin-top:10px;">
+ <button class="btn-confirm" id="btnSaveServer">保存</button>
+ <button class="btn-cancel" id="btnCancelServer">返回</button>
+ </div>
+ <p style="font-size:10px;color:#999;margin-top:8px;">
+ 同台电脑双开：保持 localhost 即可<br>
+ 局域网联机：确保已运行 node server.js<br>
+ 手机端：输入PC的局域网IP地址
+ </p>`;
+ document.getElementById('btnSaveServer').onclick = () => {
+ wsServerAddr = document.getElementById('inputServerAddr').value.trim();
+ localStorage.setItem('chess_server_addr', wsServerAddr);
+ disconnectWS();
+ wsStatus = 'disconnected';
+ updateWSIndicator();
+ showToast(wsServerAddr ? ' 服务器地址已设为 ' + wsServerAddr : ' 已恢复自动检测 (localhost)');
+ showRoomPanel('choose');
+ };
+ document.getElementById('btnCancelServer').onclick = () => showRoomPanel('choose');
+ } else if (mode === 'waiting') {
+ // 构建二维码 URL：让手机扫描后直接打开页面
+ const serverIP = (serverIPs.length > 0) ? serverIPs[0].ip : (wsServerAddr || window.location.hostname);
+ const joinURL = `http://${serverIP}:${serverPort}`;
+ const qrData = encodeURIComponent(joinURL);
+ const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${qrData}&margin=8&format=png`;
+ const ipList = serverIPs.map(x => `http://${x.ip}:${serverPort}`).join('<br>');
+ const ipHint = serverIPs.length > 0
+ ? `<p style="font-size:11px;color:#888;"> 服务器地址：<br><b>${ipList}</b></p>`
+ : `<p style="font-size:11px;color:#888;"> ${serverInfo}</p>`;
+
+ panel.innerHTML = `
+ <h3>⏳ 等待对手加入</h3>
+ <div class="room-code">${roomCode}</div>
+ <p style="font-size:13px;color:#666;">将此4位房间号发给好友</p>
+ ${ipHint}
+ <p style="font-size:12px;color:#999;margin-top:8px;"> 好友手机扫码即可进入：</p>
+ <img src="${qrSrc}" alt="QR" style="width:180px;height:180px;border-radius:10px;margin:6px 0;"
+ onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
+ <p style="font-size:10px;color:#ccc;word-break:break-all;display:none;" id="qrFallbackURL">请手动访问：${joinURL}</p>
+ <p style="font-size:11px;color:#888;margin-top:4px;">好友打开页面后 → 输入房间号 <b>${roomCode}</b></p>
+ <div class="room-btns" style="flex-wrap:wrap;">
+ <button class="btn-confirm" id="btnShareRoom"> 分享房间</button>
+ <button class="btn-cancel" id="btnCancelRoom">取消等待</button>
+ </div>`;
+ document.getElementById('btnShareRoom').onclick = () => shareRoom(roomCode);
+ document.getElementById('btnCancelRoom').onclick = () => {
+ resetOnlineState();
+ showMainMenu();
+ showToast('已取消等待');
+ };
+ }
+}
+
+function hideRoomPanel() {
+ document.getElementById('roomOverlay').classList.add('hidden');
+}
+
+// 分享房间信息（优先使用 Web Share API，移动端友好）
+function shareRoom(roomCode) {
+ const serverIP = (serverIPs.length > 0) ? serverIPs[0].ip : (wsServerAddr || window.location.hostname);
+ const joinURL = `http://${serverIP}:${serverPort}`;
+ const shareText = ` 中国象棋房间号：${roomCode}\n打开 ${joinURL} 输入房间号即可加入`;
+
+ if (navigator.share) {
+ navigator.share({
+ title: '中国象棋联机',
+ text: shareText,
+ }).catch(() => {});
+ } else {
+ navigator.clipboard.writeText(shareText).then(() => {
+ showToast(' 房间信息已复制，发送给好友');
+ }).catch(() => {});
+ }
+}
+
+// 统一模式切换
+function switchToMode(mode) {
+ gameMode = mode;
+ document.getElementById('btnPvP').classList.toggle('active', mode === 'pvp');
+ document.getElementById('btnPvAI').classList.toggle('ai-active', mode === 'pvai');
+ document.getElementById('btnOnline').classList.toggle('online-active', mode === 'online');
+ updateToolbar();
+}
+
+function updateToolbar() {
+ const grpGame = document.getElementById('grpGame');
+ const grpMode = document.getElementById('grpMode');
+ const grpAiLevel = document.getElementById('grpAiLevel');
+ const btnSide = document.getElementById('btnSide');
+ if (gameMode === 'pvp') {
+ grpGame.style.display = '';
+ grpMode.style.display = 'none';
+ grpAiLevel.style.display = 'none';
+ 
+ } else if (gameMode === 'pvai') {
+ grpGame.style.display = '';
+ grpMode.style.display = 'none';
+ grpAiLevel.style.display = '';
+ 
+ } else if (gameMode === 'online') {
+ grpGame.style.display = '';
+ grpMode.style.display = 'none';
+ grpAiLevel.style.display = 'none';
+ 
+ }
+}
+
+// ==================== 认证面板 ====================
+
+function updateUserButton() {
+ const btn = document.getElementById('btnUser');
+ if (authUser) {
+ btn.textContent = ' ' + (AVATARS[authAvatar] || '👤') + ' ' + (authNickname || authUser);
+ btn.style.background = 'linear-gradient(180deg, #e8f5e9, #c8e6c9)';
+ btn.style.color = '#2e7d32';
+ btn.style.borderColor = '#2e7d32';
+ btn.title = '已登录：' + (authNickname || authUser) + ' | 点击退出';
+ } else {
+ btn.textContent = '登录';
+ btn.style.background = '';
+ btn.style.color = '';
+ btn.style.borderColor = '';
+ btn.title = '登录/注册 (L)';
+ }
+}
+
+function hideWelcomeOverlay() {
+ document.getElementById('welcomeOverlay').classList.add('hidden');
+ document.getElementById('btnUser').style.display = 'none';
+ updatePlayerBars();
+}
+
+function showWelcomeOverlay() {
+ document.getElementById('welcomeOverlay').classList.remove('hidden');
+ document.getElementById('btnUser').style.display = '';
+}
+
+
+
+function guestLogin() {
+ updateUserButton();
+ showMainMenu();
+}
+
+function showMainMenu() {
+ const card = document.getElementById('welcomeCard');
+ showWelcomeOverlay();
+ const userLabel = authUser ? (authNickname || authUser) : '游客';
+ const userIcon = authUser ? (AVATARS[authAvatar] || '👤') : '👤';
+ card.innerHTML = `
+ <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;" id="menuUserArea">
+ <span style="font-size:40px;">${userIcon}</span>
+ <div style="text-align:left;">
+ <div style="font-size:18px;font-weight:700;color:#3d2210;">${userLabel}</div>
+ ${authUser ? '<div style="font-size:11px;color:#8b6914;">@'+authUser+'</div>' : '<div style="font-size:11px;color:#999;">未登录</div>'}
+ </div>
+ </div>
+ <p class="auth-sub">选择对战模式</p>
+ <div class="welcome-btns">
+ <button class="btn-menu pvp" id="menuPvP">双人对战</button>
+ <button class="btn-menu pvai" id="menuPvAI">人机对战</button>
+ <button class="btn-menu online" id="menuOnline">联机对战</button>
+ </div>
+ <div class="menu-user-row">
+ ${authUser
+ ? '<button id="menuSwitch">切换账号</button><button id="menuLogout">退出登录</button>'
+ : '<button id="menuLogin">登录</button><button id="menuRegister">注册</button>'}
+ </div>
+ <div style="margin-top:10px;font-size:11px;color:#aaa;" id="serverStatus">
+ 服务器：<span id="serverStatusText">检测中…</span>
+ </div>`;
+
+ checkServerStatus();
+ document.getElementById('menuPvP').onclick = () => startGameMode('pvp');
+ document.getElementById('menuPvAI').onclick = () => startGameMode('pvai');
+ document.getElementById('menuOnline').onclick = () => {
+ hideWelcomeOverlay();
+ switchToMode('online');
+ showRoomPanel('choose');
+ showToast(' 联机模式 — 选择连接方式');
+ };
+ if (authUser) {
+ document.getElementById('menuLogout').onclick = () => {
+ clearAuth(true);
+ showToast('已退出登录');
+ };
+ document.getElementById('menuSwitch').onclick = showSwitchAccount;
+ } else {
+ document.getElementById('menuLogin').onclick = showLoginOptions;
+ document.getElementById('menuRegister').onclick = () => showAuthPanel('register');
+ }
+}
+
+function startGameMode(mode) {
+ hideWelcomeOverlay();
+ if (mode === 'pvp') {
+ switchToMode('pvp');
+ } else if (mode === 'pvai') {
+ playerSide = RED;
+ switchToMode('pvai');
+ }
+ document.getElementById('btnNew').click();
+ showToast(mode === 'pvp' ? '双人对战' : '人机对战');
+}
+
+function showAuthPanel(mode, extra) {
+ const card = document.getElementById('welcomeCard');
+ showWelcomeOverlay();
+ extra = extra || {};
+
+ function showAuthError(msg) {
+ const el = document.getElementById('authError');
+ if (el) el.textContent = msg;
+ }
+
+ const renderLogin = () => {
+ card.innerHTML = `
+ <h3>登录</h3>
+ <input type="text" id="authUserInput" placeholder="用户名" autofocus>
+ <input type="password" id="authPassInput" placeholder="密码">
+ <div class="auth-error" id="authError"></div>
+ <div class="welcome-btns">
+ <button class="btn-login" id="btnAuthAction">登 录</button>
+ <button class="btn-guest" id="btnGuestLogin">游客登录</button>
+ </div>
+ <div class="auth-links">
+ <a id="linkRegister">没有账号？注册</a>&nbsp;&nbsp;
+ <a id="linkForgot">忘记密码？</a>
+ </div>
+ <div style="margin-top:12px;font-size:11px;color:#aaa;" id="serverStatus">
+ 服务器：<span id="serverStatusText">检测中…</span>
+ </div>`;
+ // 检测服务器状态
+ checkServerStatus();
+ document.getElementById('btnAuthAction').onclick = () => {
+ const u = document.getElementById('authUserInput').value.trim();
+ const p = document.getElementById('authPassInput').value;
+ if (!u || !p) { showAuthError('请填写用户名和密码'); return; }
+ const btn = this; btn.textContent = '登录中…'; btn.disabled = true;
+ ensureWS(() => {
+   btn.textContent = '登 录'; btn.disabled = false;
+   if (!sendWS({ type: 'login', username: u, password: p })) {
+     showAuthError('无法连接服务器，请确认已运行 node server.js');
+   }
+ });
+ };
+ document.getElementById('btnGuestLogin').onclick = guestLogin;
+ document.getElementById('linkRegister').onclick = () => showAuthPanel('register');
+ document.getElementById('linkForgot').onclick = () => showAuthPanel('forgot');
+ document.getElementById('authPassInput').addEventListener('keydown', (e) => {
+ if (e.key === 'Enter') document.getElementById('btnAuthAction').click();
+ });
+ };
+
+ 		const renderRegister = () => {
+	 let selectedAvatar = 0;
+	 const avatarGrid = AVATARS.map((a, i) => `<span class="avatar-option${i===0?' selected':''}" data-idx="${i}" style="font-size:28px;cursor:pointer;padding:4px;border-radius:8px;display:inline-block;transition:all 0.15s;" onclick="this.parentElement.querySelectorAll('.avatar-option').forEach(e=>e.classList.remove('selected'));this.classList.add('selected');selectedAvatar=${i};">${a}</span>`).join('');
+	 card.innerHTML = `
+	 <h3>注册账号</h3>
+	 <div style="max-height:130px;overflow-y:auto;margin-bottom:8px;text-align:center;line-height:1.8;" id="avatarGrid">
+	 ${avatarGrid}
+	 </div>
+	 <input type="text" id="regNickInput" placeholder="昵称（显示用）" autofocus>
+	 <input type="text" id="regUserInput" placeholder="用户名（仅英文字母，至少2字）">
+	 <input type="password" id="regPassInput" placeholder="密码（至少4位）">
+	 <input type="password" id="regPass2Input" placeholder="确认密码">
+	 <input type="text" id="regPhoneInput" placeholder="手机号（11位，用于找回密码）" maxlength="11" inputmode="numeric" pattern="[0-9]*">
+	 <div class="auth-error" id="authError"></div>
+	 <div class="welcome-btns">
+	 <button class="btn-login" id="btnAuthAction">注 册</button>
+	 <button class="btn-guest" id="btnGuestRegister">游客登录</button>
+	 </div>
+	 <div class="auth-links">
+	 <a id="linkLogin">已有账号？登录</a>
+	 </div>`;
+	 // Avatar selection handler
+	 document.getElementById('avatarGrid').addEventListener('click', (e) => {
+	 const opt = e.target.closest('.avatar-option');
+	 if (!opt) return;
+	 document.getElementById('avatarGrid').querySelectorAll('.avatar-option').forEach(el => el.classList.remove('selected'));
+	 opt.classList.add('selected');
+	 selectedAvatar = parseInt(opt.dataset.idx);
+	 });
+	 document.getElementById('btnAuthAction').onclick = () => {
+	 const nick = document.getElementById('regNickInput').value.trim();
+	 const u = document.getElementById('regUserInput').value.trim();
+	 const p = document.getElementById('regPassInput').value;
+	 const p2 = document.getElementById('regPass2Input').value;
+	 const ph = document.getElementById('regPhoneInput').value.trim();
+	 if (!nick) { showAuthError('请输入昵称'); return; }
+	 if (!u || !p || !p2 || !ph) { showAuthError('请填写所有字段'); return; }
+	 if (p !== p2) { showAuthError('两次密码不一致'); return; }
+	 if (!/^\d{11}$/.test(ph)) { showAuthError('请输入正确的11位手机号'); return; }
+	 const btn = this; btn.textContent = '注册中…'; btn.disabled = true;
+	 ensureWS(() => {
+	   btn.textContent = '注 册'; btn.disabled = false;
+	   if (!sendWS({ type: 'register', username: u, nickname: nick, avatar: selectedAvatar, password: p, phone: ph })) {
+	     showAuthError('无法连接服务器，请确认已运行 node server.js');
+		   }
+		 });
+	 };
+	 document.getElementById('btnGuestRegister').onclick = guestLogin;
+	 document.getElementById('linkLogin').onclick = () => showAuthPanel('login');
+	 document.getElementById('regPhoneInput').addEventListener('input', function() {
+	 this.value = this.value.replace(/\D/g, '');
+	 });
+	 };const renderForgot = () => {
+ card.innerHTML = `
+ <h3> 找回密码</h3>
+ <p class="auth-sub">输入注册时使用的手机号</p>
+ <input type="text" id="forgotPhoneInput" placeholder="手机号（11位）" maxlength="11" inputmode="numeric" pattern="[0-9]*" autofocus>
+ <div class="auth-error" id="authError"></div>
+ <div class="welcome-btns">
+ <button class="btn-login" id="btnAuthAction">查找账号</button>
+ <button class="btn-guest" id="btnGuestForgot">游客登录</button>
+ </div>
+ <div class="auth-links">
+ <a id="linkLogin">返回登录</a>
+ </div>`;
+ document.getElementById('btnAuthAction').onclick = () => {
+ const ph = document.getElementById('forgotPhoneInput').value.trim();
+ if (!/^\d{11}$/.test(ph)) { showAuthError('请输入正确的11位手机号'); return; }
+ const btn = this; btn.textContent = '查找中…'; btn.disabled = true;
+ ensureWS(() => {
+   btn.textContent = '查找账号'; btn.disabled = false;
+   if (!sendWS({ type: 'forgot_password', phone: ph })) {
+     showAuthError('无法连接服务器，请确认已运行 node server.js');
+   }
+ });
+ };
+ document.getElementById('btnGuestForgot').onclick = guestLogin;
+ document.getElementById('linkLogin').onclick = () => showAuthPanel('login');
+ document.getElementById('forgotPhoneInput').addEventListener('input', function() {
+ this.value = this.value.replace(/\D/g, '');
+ });
+ };
+
+ const renderReset = () => {
+ card.innerHTML = `
+ <h3> 重置密码</h3>
+ <p class="auth-sub">账号：<b>${extra.username}</b></p>
+ <input type="password" id="resetPassInput" placeholder="新密码（至少4位）" autofocus>
+ <input type="password" id="resetPass2Input" placeholder="确认新密码">
+ <div class="auth-error" id="authError"></div>
+ <div class="welcome-btns">
+ <button class="btn-login" id="btnAuthAction">重置密码</button>
+ <button class="btn-guest" id="btnGuestReset">游客登录</button>
+ </div>`;
+ document.getElementById('btnAuthAction').onclick = () => {
+ const p = document.getElementById('resetPassInput').value;
+ const p2 = document.getElementById('resetPass2Input').value;
+ if (!p || !p2) { showAuthError('请填写新密码'); return; }
+ if (p !== p2) { showAuthError('两次密码不一致'); return; }
+ sendWS({ type: 'reset_password', phone: extra.phone, newPassword: p });
+ };
+ document.getElementById('btnGuestReset').onclick = guestLogin;
+ };
+
+ if (mode === 'login') renderLogin();
+ else if (mode === 'register') renderRegister();
+ else if (mode === 'forgot') renderForgot();
+ else if (mode === 'reset') renderReset();
+}
+
+// 确保WebSocket已连接再执行回调
+function ensureWS(cb) {
+ if (ws && ws.readyState === WebSocket.OPEN) { cb(); return; }
+ if (ws && ws.readyState === WebSocket.CONNECTING) {
+ // 正在连接中，等连上后执行回调
+ const origOnOpen = ws.onopen;
+ const origOnError = ws.onerror;
+ let settled = false;
+ ws.onopen = (e) => {
+ if (settled) return; settled = true;
+ if (origOnOpen) origOnOpen.call(ws, e);
+ cb();
+ };
+ ws.onerror = (e) => {
+ if (settled) return; settled = true;
+ if (origOnError) origOnError.call(ws, e);
+ cb(); // 仍然回调以解锁UI（sendWS内部会提示错误）
+ };
+ // 安全超时：10秒后强制回调以防连接卡死
+ setTimeout(() => {
+ if (!settled) { settled = true; cb(); }
+ }, 10000);
+ return;
+ }
+ connectWS(cb);
+}
+
+function saveAuthToStorage() {
+ if (authToken && authUser) {
+ // 保存到多账号列表
+ let accounts = [];
+ try { accounts = JSON.parse(localStorage.getItem('chess_accounts') || '[]'); } catch(e) {}
+ accounts = accounts.filter(a => a.username !== authUser);
+ accounts.unshift({ username: authUser, nickname: authNickname || authUser, avatar: authAvatar, token: authToken });
+ // 最多存5个
+ if (accounts.length > 5) accounts = accounts.slice(0, 5);
+ localStorage.setItem('chess_accounts', JSON.stringify(accounts));
+ // 同时存当前账号（兼容旧逻辑）
+ localStorage.setItem('chess_auth_token', authToken);
+ localStorage.setItem('chess_username', authUser);
+ localStorage.setItem('chess_nickname', authNickname || '');
+ localStorage.setItem('chess_avatar', authAvatar);
+ }
+}
+
+function loadAuthFromStorage() {
+ // 优先从多账号列表加载最近使用的
+ let accounts = [];
+ try { accounts = JSON.parse(localStorage.getItem('chess_accounts') || '[]'); } catch(e) {}
+ if (accounts.length > 0) {
+ const last = accounts[0];
+ authToken = last.token;
+ authUser = last.username;
+ authNickname = last.nickname;
+ authAvatar = last.avatar || 0;
+ } else {
+ authToken = localStorage.getItem('chess_auth_token');
+ authUser = localStorage.getItem('chess_username');
+ authNickname = localStorage.getItem('chess_nickname') || authUser;
+ authAvatar = parseInt(localStorage.getItem('chess_avatar')) || 0;
+ }
+ if (authToken && authUser) {
+ updateUserButton();
+ showMainMenu();
+ return true;
+ }
+ return false;
+}
+
+function clearAuth(keepAccounts) {
+ if (ws && ws.readyState === WebSocket.OPEN) {
+ sendWS({ type: 'logout' });
+ }
+ authUser = null;
+ authNickname = null;
+ authAvatar = 0;
+ authToken = null;
+ if (!keepAccounts) {
+ localStorage.removeItem('chess_accounts');
+ localStorage.removeItem('chess_auth_token');
+ localStorage.removeItem('chess_username');
+ } else {
+ // 清除当前token但保留账号列表（token会过期，下次需重新登录）
+ localStorage.removeItem('chess_auth_token');
+ localStorage.removeItem('chess_username');
+ }
+ updateUserButton();
+ showWelcomeOverlay();
+ showMainMenu();
+}
+
+function showUserMenu() {
+ const ovl = document.getElementById('roomOverlay');
+ const pnl = document.getElementById('roomPanel');
+ ovl.classList.remove('hidden');
+ pnl.className = 'room-panel';
+ pnl.innerHTML = `
+ <h3>${AVATARS[authAvatar]||'👤'} ${authNickname||authUser}</h3>
+ <div class="welcome-btns" style="gap:8px;">
+ <button class="btn-cancel" id="btnLogout">退出登录</button>
+ <button class="btn-login" id="btnSwitchAccount">切换账号</button>
+ </div>
+ <div class="room-btns" style="margin-top:8px;">
+ <button class="btn-cancel" id="btnCloseMenu">关闭</button>
+ </div>`;
+ document.getElementById('btnLogout').onclick = () => { hideRoomPanel(); clearAuth(true); showToast('已退出登录'); };
+ document.getElementById('btnSwitchAccount').onclick = showSwitchAccount;
+ document.getElementById('btnCloseMenu').onclick = hideRoomPanel;
+}
+
+function showLoginOptions() {
+ let accounts = [];
+ try { accounts = JSON.parse(localStorage.getItem('chess_accounts') || '[]'); } catch(e) {}
+ if (accounts.length === 0) { showAuthPanel('login'); return; }
+ const card = document.getElementById('welcomeCard');
+ const list = accounts.map((a, i) => `
+ <div style="display:flex;align-items:center;gap:10px;padding:10px;cursor:pointer;border-radius:6px;margin:4px 0;background:#fff8e8;border:1px solid #e8d8c0;" class="login-acct-item" data-idx="${i}">
+ <span style="font-size:30px;">${AVATARS[a.avatar]||'👤'}</span>
+ <span style="flex:1;text-align:left;font-weight:600;color:#3d2210;">${a.nickname}<br><small style="color:#999;">@${a.username}</small></span>
+ </div>`).join('');
+ card.innerHTML = `
+ <h3>选择账号登录</h3>
+ ${list}
+ <div class="welcome-btns" style="margin-top:12px;">
+ <button class="btn-login" id="btnNewLogin">登录新账号</button>
+ <button class="btn-cancel" id="btnBackFromLogin">返回</button>
+ </div>`;
+ card.querySelectorAll('.login-acct-item').forEach(el => {
+ el.onclick = () => {
+ const i = parseInt(el.dataset.idx);
+ const a = accounts[i];
+ authToken = a.token;
+ authUser = a.username;
+ authNickname = a.nickname;
+ authAvatar = a.avatar || 0;
+ saveAuthToStorage();
+ updateUserButton();
+ ensureWS(() => {
+ sendWS({ type: 'auth_reconnect', token: authToken });
+ });
+ };
+ });
+ document.getElementById('btnNewLogin').onclick = () => showAuthPanel('login');
+ document.getElementById('btnBackFromLogin').onclick = () => showMainMenu();
+}
+
+function showSwitchAccount() {
+ let accounts = [];
+ try { accounts = JSON.parse(localStorage.getItem('chess_accounts') || '[]'); } catch(e) {}
+ hideWelcomeOverlay();
+ const card = document.getElementById('welcomeCard');
+ document.getElementById('welcomeOverlay').classList.remove('hidden');
+ const list = accounts.map((a, i) => `
+ <div style="display:flex;align-items:center;gap:10px;padding:8px;cursor:pointer;border-radius:6px;margin:4px 0;background:#fff8e8;border:1px solid #e8d8c0;" class="acct-item" data-idx="${i}">
+ <span style="font-size:28px;">${AVATARS[a.avatar]||'👤'}</span>
+ <span style="flex:1;text-align:left;font-weight:600;color:#3d2210;">${a.nickname}<br><small style="color:#999;">@${a.username}</small></span>
+ <span style="color:#8b6914;font-size:12px;">▶</span>
+ </div>`).join('');
+ card.innerHTML = `
+ <h3>切换账号</h3>
+ ${accounts.length > 0 ? list : '<p style="color:#999;">暂无其他账号</p>'}
+ <div class="welcome-btns" style="margin-top:10px;">
+ <button class="btn-login" id="btnAddAccount">添加账号</button>
+ <button class="btn-cancel" id="btnBackMenu">返回主菜单</button>
+ </div>`;
+ if (accounts.length > 0) {
+ card.querySelectorAll('.acct-item').forEach(el => {
+ el.onclick = () => {
+ const i = parseInt(el.dataset.idx);
+ const a = accounts[i];
+ stopAllAnimations();
+ board = initBoard(); currentSide = RED; selR = -1; selC = -1;
+ history = []; positionHistory = [seedPositionHistory(board, currentSide)]; capRed = []; capBlack = [];
+ gameOver = false; aiThinking = false; gameMode = 'pvp';
+ authToken = a.token;
+ authUser = a.username;
+ authNickname = a.nickname;
+ authAvatar = a.avatar || 0;
+ saveAuthToStorage();
+ updateUserButton();
+ showMainMenu();
+ ensureWS(() => {
+ sendWS({ type: 'auth_reconnect', token: authToken });
+ });
+ };
+ });
+ }
+ document.getElementById('btnAddAccount').onclick = () => { showAuthPanel('login'); };
+ document.getElementById('btnBackMenu').onclick = () => { showMainMenu(); };
+}
+
+// ==================== 用户按钮 ====================
+document.getElementById('btnUser').addEventListener('click', () => {
+ if (authUser) {
+ // 已登录 → 回到主菜单管理账号
+ showMainMenu();
+ } else {
+ // 未登录 → 显示欢迎界面登录面板
+ showAuthPanel('login');
+ }
+});
+
+// ==================== 联机按钮 ====================
+document.getElementById('btnOnline').addEventListener('click', () => {
+ if (gameMode === 'online') {
+ // 已在联机模式，再次点击断开
+ resetOnlineState();
+ showMainMenu();
+ showToast('已退出联机模式');
+ return;
+ }
+ // 进入联机模式 — 先显示选择面板，WebSocket按需连接
+ switchToMode('online');
+ hideWelcomeOverlay();
+ showRoomPanel('choose');
+ showToast(' 联机模式 — 选择连接方式');
+});
+
+document.addEventListener('keydown', (e) => {
+ // 输入框聚焦时不触发快捷键（防止登录/注册时数字键切走页面）
+ const tag = document.activeElement && document.activeElement.tagName;
+ if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+ const k = e.key.toLowerCase();
+ if (k === 'm') document.getElementById('btnMenu').click();
+ if (k === 'n') document.getElementById('btnNew').click();
+ if (k === '1') document.getElementById('btnPvP').click();
+ if (k === '2') document.getElementById('btnPvAI').click();
+ if (k === '3') document.getElementById('btnOnline').click();
+ if (k === 'u') document.getElementById('btnUndo').click();
+ if (k === 's') document.getElementById('btnSide').click();
+ if (k === 'l') document.getElementById('btnUser').click();
+});
+
+// ==================== Toast ====================
+let toastTimer;
+function showToast(msg) {
+ const t = document.getElementById('toast');
+ t.textContent = msg; t.classList.add('show');
+ clearTimeout(toastTimer);
+ toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ==================== 初始化 ====================
+positionHistory = [seedPositionHistory(board, currentSide)];
+canvas.addEventListener('click', unlockAudio);
+canvas.addEventListener('touchstart', unlockAudio);
+window.addEventListener('resize', () => draw());
+
+// 加载棋子图片（异步，加载完成后自动重绘）
+loadPieceImages().then(() => { draw(); });
+// 注册 Service Worker（PWA 离线缓存）
+if ('serviceWorker' in navigator) {
+ navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// 初始化界面：有token则自动恢复登录，否则显示欢迎界面
+wsServerAddr = localStorage.getItem('chess_server_addr') || '';
+const hasAuth = loadAuthFromStorage();
+draw();
+updateUI();
+if (!hasAuth) {
+ showAuthPanel('login');
+}
+</script>
+</body>
+</html>

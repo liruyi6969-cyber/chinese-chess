@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>待办事项</title>
+    <style>
+        :root {
+            --bg: #f0f2f5;
+            --card-bg: #ffffff;
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-active: #3730a3;
+            --text: #1f2937;
+            --text-secondary: #6b7280;
+            --border: #e5e7eb;
+            --danger: #ef4444;
+            --success: #10b981;
+            --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        /* 允许输入框和文本内容被选中 */
+        input, .todo-text {
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            justify-content: center;
+            padding: 20px 16px;
+            padding-top: max(20px, env(safe-area-inset-top, 0px));
+            padding-bottom: calc(20px + var(--safe-bottom));
+            overscroll-behavior: none;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            padding-bottom: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 26px;
+            font-weight: 700;
+            margin-bottom: 24px;
+            color: var(--primary);
+            padding-top: 10px;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: var(--bg);
+            padding: 4px 0;
+        }
+
+        .input-group input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.2s;
+            min-width: 0;
+        }
+
+        .input-group input:focus {
+            border-color: var(--primary);
+        }
+
+        .input-group button {
+            padding: 12px 22px;
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+            white-space: nowrap;
+            min-height: 48px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .input-group button:active {
+            background: var(--primary-active);
+            transform: scale(0.96);
+        }
+
+        @media (hover: hover) {
+            .input-group button:hover {
+                background: var(--primary-hover);
+            }
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .stats .clear-btn {
+            background: none;
+            border: none;
+            color: var(--danger);
+            cursor: pointer;
+            font-size: 14px;
+            padding: 8px 12px;
+            min-height: 44px;
+            border-radius: 8px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .stats .clear-btn:active {
+            background: #fef2f2;
+        }
+
+        @media (hover: hover) {
+            .stats .clear-btn:hover {
+                opacity: 0.8;
+            }
+        }
+
+        .todo-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .todo-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--card-bg);
+            padding: 16px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            animation: slideIn 0.3s ease;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .todo-item:active {
+            transform: scale(0.985);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        @media (hover: hover) {
+            .todo-item:hover {
+                transform: translateY(-1px);
+                box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            }
+        }
+
+        .todo-item.done .todo-text {
+            text-decoration: line-through;
+            color: var(--text-secondary);
+        }
+
+        .todo-checkbox {
+            width: 28px;
+            height: 28px;
+            min-width: 28px;
+            border-radius: 50%;
+            border: 2px solid var(--border);
+            cursor: pointer;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .todo-checkbox:active {
+            transform: scale(0.9);
+            border-color: var(--primary);
+        }
+
+        .todo-item.done .todo-checkbox {
+            background: var(--success);
+            border-color: var(--success);
+        }
+
+        .todo-item.done .todo-checkbox::after {
+            content: '✓';
+            color: #fff;
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .todo-text {
+            flex: 1;
+            font-size: 16px;
+            word-break: break-word;
+            line-height: 1.5;
+        }
+
+        .todo-delete {
+            width: 36px;
+            height: 36px;
+            min-width: 36px;
+            border: none;
+            background: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            transition: all 0.15s;
+            flex-shrink: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .todo-delete:active {
+            background: #fef2f2;
+            color: var(--danger);
+            transform: scale(0.9);
+        }
+
+        @media (hover: hover) {
+            .todo-delete:hover {
+                background: #fef2f2;
+                color: var(--danger);
+            }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 0;
+            color: var(--text-secondary);
+        }
+
+        .empty-state .icon {
+            font-size: 56px;
+            margin-bottom: 16px;
+        }
+
+        .empty-state p {
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        /* 删除确认提示 */
+        .toast {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #1f2937;
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 15px;
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0;
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 待办事项</h1>
+
+        <div class="input-group">
+            <input
+                type="text"
+                id="todoInput"
+                placeholder="输入要做的事情…"
+                maxlength="100"
+            >
+            <button id="addBtn">添加</button>
+        </div>
+
+        <div class="stats">
+            <span id="statsText">共 0 项，0 项已完成</span>
+            <button class="clear-btn" id="clearBtn">清空已完成</button>
+        </div>
+
+        <ul class="todo-list" id="todoList"></ul>
+
+        <div class="empty-state" id="emptyState">
+            <div class="icon">✅</div>
+            <p>还没有待办事项，添加一个吧！</p>
+        </div>
+    </div>
+
+    <script>
+        // ===== 数据管理 =====
+        const STORAGE_KEY = 'todo_list_data';
+
+        function loadTodos() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveTodos(todos) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+        }
+
+        let todos = loadTodos();
+
+        // ===== DOM 元素 =====
+        const input = document.getElementById('todoInput');
+        const addBtn = document.getElementById('addBtn');
+        const list = document.getElementById('todoList');
+        const empty = document.getElementById('emptyState');
+        const statsText = document.getElementById('statsText');
+        const clearBtn = document.getElementById('clearBtn');
+
+        // ===== Toast 提示 =====
+        let toastTimer = null;
+        function showToast(msg) {
+            let toast = document.querySelector('.toast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.className = 'toast';
+                document.body.appendChild(toast);
+            }
+            toast.textContent = msg;
+            toast.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // ===== 触觉反馈 =====
+        function haptic(style) {
+            if (navigator.vibrate) {
+                switch (style) {
+                    case 'light': navigator.vibrate(10); break;
+                    case 'medium': navigator.vibrate(20); break;
+                    case 'heavy': navigator.vibrate([15, 30, 15]); break;
+                }
+            }
+        }
+
+        // ===== 渲染 =====
+        function render() {
+            list.innerHTML = '';
+
+            if (todos.length === 0) {
+                empty.style.display = 'block';
+            } else {
+                empty.style.display = 'none';
+                todos.forEach((todo, index) => {
+                    const li = document.createElement('li');
+                    li.className = `todo-item${todo.done ? ' done' : ''}`;
+
+                    li.innerHTML = `
+                        <div class="todo-checkbox" data-index="${index}" role="checkbox" aria-checked="${todo.done}"></div>
+                        <span class="todo-text">${escapeHtml(todo.text)}</span>
+                        <button class="todo-delete" data-index="${index}" title="删除" aria-label="删除">×</button>
+                    `;
+
+                    // 点击复选框切换状态
+                    li.querySelector('.todo-checkbox').addEventListener('click', () => {
+                        haptic('light');
+                        toggleTodo(index);
+                    });
+                    // 点击删除按钮
+                    li.querySelector('.todo-delete').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        haptic('medium');
+                        deleteTodo(index);
+                    });
+
+                    // ===== 滑动删除 =====
+                    setupSwipe(li, index);
+
+                    list.appendChild(li);
+                });
+            }
+
+            updateStats();
+            saveTodos(todos);
+        }
+
+        function setupSwipe(el, index) {
+            let startX = 0;
+            let startY = 0;
+            let moved = false;
+            let swiping = false;
+
+            el.addEventListener('touchstart', (e) => {
+                if (e.target.closest('.todo-delete, .todo-checkbox')) return;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                moved = false;
+                swiping = false;
+            }, { passive: true });
+
+            el.addEventListener('touchmove', (e) => {
+                if (e.target.closest('.todo-delete, .todo-checkbox')) return;
+                const dx = e.touches[0].clientX - startX;
+                const dy = e.touches[0].clientY - startY;
+
+                // 只在水平滑动大于垂直滑动时触发
+                if (!swiping && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+                    swiping = true;
+                }
+
+                if (swiping) {
+                    moved = true;
+                    // 只允许向左滑动
+                    const offset = Math.min(0, Math.max(-120, dx));
+                    el.style.transform = `translateX(${offset}px)`;
+                    el.style.transition = 'none';
+
+                    // 滑动超过阈值时显示删除指示
+                    if (offset < -60) {
+                        el.style.backgroundColor = '#fef2f2';
+                    } else {
+                        el.style.backgroundColor = '';
+                    }
+                }
+            }, { passive: true });
+
+            el.addEventListener('touchend', (e) => {
+                if (!swiping && !moved) return;
+                const dx = parseFloat(el.style.transform.replace(/[^-\d.]/g, '')) || 0;
+
+                el.style.transition = 'transform 0.3s ease, background-color 0.3s ease';
+                el.style.backgroundColor = '';
+
+                if (dx < -60) {
+                    // 删除
+                    haptic('heavy');
+                    el.style.transform = 'translateX(-120%)';
+                    el.style.opacity = '0';
+                    el.addEventListener('transitionend', () => {
+                        deleteTodo(index);
+                    }, { once: true });
+                } else {
+                    el.style.transform = '';
+                }
+            });
+        }
+
+        function updateStats() {
+            const done = todos.filter(t => t.done).length;
+            statsText.textContent = `共 ${todos.length} 项，${done} 项已完成`;
+            clearBtn.style.display = done > 0 ? 'inline' : 'none';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ===== 操作 =====
+        function addTodo() {
+            const text = input.value.trim();
+            if (!text) {
+                // 抖动提示
+                input.style.borderColor = 'var(--danger)';
+                input.style.animation = 'shake 0.4s ease';
+                input.addEventListener('animationend', () => {
+                    input.style.animation = '';
+                    input.style.borderColor = '';
+                }, { once: true });
+                return;
+            }
+
+            todos.unshift({ text, done: false });
+            input.value = '';
+            haptic('light');
+            render();
+            input.focus();
+        }
+
+        function toggleTodo(index) {
+            todos[index].done = !todos[index].done;
+            render();
+        }
+
+        function deleteTodo(index) {
+            const deletedText = todos[index]?.text || '';
+            todos.splice(index, 1);
+            render();
+            if (deletedText) {
+                showToast(`已删除：${deletedText}`);
+            }
+        }
+
+        function clearDone() {
+            const count = todos.filter(t => t.done).length;
+            todos = todos.filter(t => !t.done);
+            render();
+            if (count > 0) {
+                showToast(`已清空 ${count} 项已完成`);
+            }
+        }
+
+        // ===== 事件绑定 =====
+        addBtn.addEventListener('click', addTodo);
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                // 收起键盘
+                input.blur();
+                setTimeout(() => {
+                    addTodo();
+                    input.focus();
+                }, 100);
+            }
+        });
+        clearBtn.addEventListener('click', clearDone);
+
+        // ===== 初始化 =====
+        render();
+
+        // ===== 抖动动画注入 =====
+        const shakeStyle = document.createElement('style');
+        shakeStyle.textContent = `
+            @keyframes shake {
+                0%, 100% { transform: translateX(0); }
+                20% { transform: translateX(-6px); }
+                40% { transform: translateX(6px); }
+                60% { transform: translateX(-4px); }
+                80% { transform: translateX(4px); }
+            }
+        `;
+        document.head.appendChild(shakeStyle);
+    </script>
+</body>
+</html>

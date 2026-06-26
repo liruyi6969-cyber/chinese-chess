@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>棋子模板预览</title>
+<style>
+  body { font-family:"PingFang SC","Microsoft YaHei",sans-serif; padding:16px; background:#1a1008; color:#e0c880; }
+  h2 { color:#d4b860; letter-spacing:4px; }
+  .strip { margin:16px 0; }
+  .strip h3 { color:#d4b860; }
+  canvas { border:2px solid #8b6914; border-radius:6px; display:block; max-width:100%; }
+  .pieces { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .piece { background:#2a1a08; border:1px solid #5c3a1e; border-radius:6px;
+    padding:4px; text-align:center; }
+  .piece canvas { display:block; border:none; }
+  .piece .label { font-size:12px; margin-top:2px; }
+  .red .label { color:#e05040; }
+  .black .label { color:#aaa; }
+  .info { font-size:12px; color:#888; }
+</style>
+</head>
+<body>
+<h2>红方模板</h2>
+<div class="strip">
+  <canvas id="redCanvas"></canvas>
+  <div class="pieces" id="redPieces"></div>
+</div>
+
+<h2>黑方模板</h2>
+<div class="strip">
+  <canvas id="blackCanvas"></canvas>
+  <div class="pieces" id="blackPieces"></div>
+</div>
+
+<script>
+const RED_SRC = 'Pictures/340cf14d64959b89dac7c6ff3366e86.jpg';
+const BLACK_SRC = 'Pictures/fcd58ddde6357f2d825e0c1a4b1c70c.jpg';
+const NAMES = ['帥','仕','相','馬','車','炮','兵'];
+const COLS = 7;
+
+function loadStrip(src, canvasId, piecesId, colorClass) {
+  const img = new Image();
+  img.onload = () => {
+    const pw = Math.floor(img.naturalWidth / COLS);
+    const ph = img.naturalHeight;
+    // Draw full strip with grid
+    const cv = document.getElementById(canvasId);
+    cv.width = img.naturalWidth; cv.height = ph;
+    cv.getContext('2d').drawImage(img, 0, 0);
+    const ctx = cv.getContext('2d');
+    ctx.strokeStyle = 'rgba(255,255,0,0.6)'; ctx.lineWidth = 2;
+    for (let i = 0; i <= COLS; i++) {
+      ctx.beginPath(); ctx.moveTo(i*pw, 0); ctx.lineTo(i*pw, ph); ctx.stroke();
+      if (i < COLS) { ctx.fillStyle = 'rgba(255,255,0,0.8)'; ctx.font = 'bold 18px sans-serif'; ctx.fillText(i, i*pw+4, 20); }
+    }
+    // Individual pieces
+    const off = document.createElement('canvas'); off.width=pw; off.height=ph;
+    const octx = off.getContext('2d');
+    const container = document.getElementById(piecesId);
+    for (let i = 0; i < COLS; i++) {
+      octx.drawImage(img, i*pw, 0, pw, ph, 0, 0, pw, ph);
+      const div = document.createElement('div'); div.className = 'piece ' + colorClass;
+      const pcv = document.createElement('canvas'); pcv.width=pw; pcv.height=ph;
+      pcv.style.width = Math.min(80, pw) + 'px';
+      pcv.style.height = Math.min(80, pw) * ph/pw + 'px';
+      pcv.getContext('2d').drawImage(off, 0, 0);
+      div.appendChild(pcv);
+      div.innerHTML += '<div class="label">' + i + ' ' + NAMES[i] + '</div>';
+      container.appendChild(div);
+    }
+    document.querySelector('.info').textContent = '每格 ' + pw + '×' + ph + ' px';
+  };
+  img.src = src;
+}
+loadStrip(RED_SRC, 'redCanvas', 'redPieces', 'red');
+loadStrip(BLACK_SRC, 'blackCanvas', 'blackPieces', 'black');
+</script>
+<p class="info">格子尺寸: -</p>
+<p style="font-size:12px;color:#888;margin-top:8px;">
+  格子0-6 对应: 帥/仕/相/馬/車/炮/兵 (红) | 将/士/象/馬/車/砲/卒 (黑)
+</p>
+</body>
+</html>

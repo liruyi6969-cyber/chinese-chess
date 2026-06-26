@@ -1,0 +1,56 @@
+<view class="container">
+  <view class="header">
+    <text class="title">🏯 中国象棋</text>
+  </view>
+
+  <!-- 工具栏（非联机模式） -->
+  <view class="toolbar" wx:if="{{mode !== 'online' || onlineStatus}}">
+    <button class="btn" bindtap="onNewGame">🔄 新游戏</button>
+    <button class="btn" bindtap="onUndo">↩ 悔棋</button>
+    <button class="btn" bindtap="onSwitchSide" wx:if="{{mode === 'ai'}}">🔄 换边</button>
+    <picker mode="selector" range="{{aiLevels}}" value="{{aiLevel}}" bindchange="onAiLevelChange" wx:if="{{mode==='ai'}}">
+      <button class="btn">{{['简单','中等','困难'][aiLevel]}}</button>
+    </picker>
+  </view>
+
+  <!-- 联机房间面板 -->
+  <view class="room-panel" wx:if="{{mode === 'online' && !onlineStatus}}">
+    <view class="room-card">
+      <text class="room-title">🌐 联机对战</text>
+      <text class="room-desc">通过微信云开发实时联机</text>
+
+      <!-- 未加入房间时 -->
+      <view wx:if="{{!roomCode}}">
+        <button class="room-btn primary" bindtap="createRoom">🏠 创建房间</button>
+        <view class="room-divider"></view>
+        <input class="room-input" placeholder="输入4位房号" maxlength="4" value="{{roomInput}}" bindinput="onRoomInput"/>
+        <button class="room-btn primary" bindtap="onJoinByCode">🔗 加入房间</button>
+      </view>
+
+      <!-- 等待对手 -->
+      <view wx:if="{{roomCode && onlineStatus}}">
+        <text class="room-code">{{roomCode}}</text>
+        <text class="room-status">{{onlineStatus}}</text>
+        <button class="room-btn" open-type="share">📤 分享给好友</button>
+        <button class="room-btn cancel" bindtap="onCancelRoom">取消等待</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 棋盘 -->
+  <view class="board-wrap">
+    <canvas type="2d" id="boardCanvas" class="board-canvas"
+      bindtouchstart="onTouchStart"></canvas>
+  </view>
+
+  <!-- 状态栏 -->
+  <view class="status-bar">
+    <view>
+      <text class="status-text">{{statusText}}</text>
+      <text class="status-detail">{{statusDetail}}</text>
+    </view>
+    <view class="captured">{{capturedText}}</view>
+  </view>
+
+  <button class="btn-back" bindtap="onBack">🏠 返回菜单</button>
+</view>

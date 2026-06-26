@@ -1,0 +1,15 @@
+{
+  "name": "中国象棋",
+  "short_name": "象棋",
+  "description": "中国象棋 - 双人对战、人机对战、联机对战",
+  "start_url": "./chess.html",
+  "display": "standalone",
+  "background_color": "#1a1008",
+  "theme_color": "#1a1008",
+  "orientation": "portrait",
+  "icons": [{
+    "src": "./chess-icon.svg",
+    "sizes": "128x128",
+    "type": "image/svg+xml"
+  }]
+}
