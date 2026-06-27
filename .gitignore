@@ -1,5 +1,5 @@
 node_modules/
-# data/ — 取消忽略，用户数据需要持久化
+data/
 *.bat
 *.lnk
 *.ico
